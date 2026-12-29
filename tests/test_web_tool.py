@@ -250,6 +250,43 @@ class WebToolTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#timeline tbody tr").count(), 0)
 
+    def test_temporal_workflow_discards_result_after_cancel_request(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `
+            <button id="run">Run</button><button id="cancel">Cancel</button>
+            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
+          const {initializeTemporalWorkflow} = await import('/temporal-workflow.js');
+          const job = {
+            jobId: 'test', jobStatus: 'job-succeeded',
+            async waitForJobCompletion() {
+              await new Promise(resolve => {window.releaseJob = resolve;});
+              return this;
+            },
+            async cancelJob() { window.cancelled = true; },
+            async fetchResultData() { return {value: '{}'}; }
+          };
+          initializeTemporalWorkflow({
+            getSnapshot: () => ({revision: 1, status: 'ready', source: 'synthetic',
+              sourceLabel: 'synthetic', records: []}),
+            isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => job}),
+            toolUrl: 'https://tools.example.test/task',
+            trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            offsetInput: document.querySelector('#offset'), status: document.querySelector('#status'),
+            summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
+            timeline: document.querySelector('#timeline')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("typeof window.releaseJob === 'function'")
+        self.page.locator("#cancel").click()
+        self.page.wait_for_function("window.cancelled")
+        self.page.evaluate("window.releaseJob()")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('no result was used')")
+        self.assertEqual(self.page.locator("#grid tbody td").count(), 0)
+        self.assertEqual(self.page.locator("#summary").inner_text(), "")
+
     def test_temporal_workflow_refuses_an_unready_snapshot(self):
         result = self.page.evaluate("""async () => {
           document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>

@@ -54,9 +54,10 @@ Open **Patterns** on the right rail. The pane reports the most frequent crime ty
 most populated grid concentration. These are descriptive summaries of the selected
 records, not causation claims or forecasts.
 
-The **Temporal profile** is an unpublished-tool prototype for the built-in synthetic
-dataset only. When an administrator has configured a verified web tool, sign in,
-enter a fixed UTC offset in minutes, and select **Run temporal profile**. Its
+The **Temporal profile** is a web-tool prototype for the built-in synthetic
+dataset only. The configured tool is currently private to its owner; other users
+need authorized access and the run-web-tools privilege. Runs consume ArcGIS
+credits. Sign in, enter a fixed UTC offset in minutes, and select **Run temporal profile**. Its
 weekday/hour table uses that offset for every incident; it does not account for
 daylight-saving changes. Its daily timeline lists only dates with incidents.
 Applying filters or changing the source clears the result.

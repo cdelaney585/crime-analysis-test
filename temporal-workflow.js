@@ -108,12 +108,14 @@ export function initializeTemporalWorkflow({
   cancelButton.addEventListener("click", async () => {
     const run = activeRun;
     if (!run?.job) return;
+    run.cancelRequested = true;
     cancelButton.disabled = true;
     try {
       await run.job.cancelJob();
-      if (activeRun === run) status.textContent = "Cancellation requested.";
+      if (activeRun === run) status.textContent = "Cancellation requested; the job result will not be used.";
     } catch (error) {
       if (activeRun === run) {
+        run.cancelRequested = false;
         status.textContent = `The job could not be cancelled: ${safeError(error)}`;
         updateControls();
       }
@@ -143,7 +145,7 @@ export function initializeTemporalWorkflow({
       status.textContent = error.message;
       return;
     }
-    const run = { revision: snapshot.revision, invalidated: false, job: null };
+    const run = { revision: snapshot.revision, invalidated: false, cancelRequested: false, job: null };
     activeRun = run;
     updateControls();
     status.textContent = "Submitting temporal profile...";
@@ -160,9 +162,13 @@ export function initializeTemporalWorkflow({
           updateControls();
         },
         onStatus: (job) => {
-          if (!run.invalidated) status.textContent = `Temporal job: ${job.jobStatus}.`;
+          if (!run.invalidated && !run.cancelRequested) status.textContent = `Temporal job: ${job.jobStatus}.`;
         }
       });
+      if (run.cancelRequested) {
+        status.textContent = "The temporal job was cancelled or cancellation was requested; no result was used.";
+        return;
+      }
       if (run.invalidated || getSnapshot()?.revision !== run.revision) {
         status.textContent = "The working set changed; the previous result was discarded.";
         return;
@@ -180,6 +186,8 @@ export function initializeTemporalWorkflow({
     } catch (error) {
       if (run.invalidated) {
         status.textContent = "The working set changed; the previous job result was discarded.";
+      } else if (run.cancelRequested) {
+        status.textContent = "The temporal job was cancelled or cancellation was requested; no result was used.";
       } else {
         status.textContent = `Temporal analysis failed: ${safeError(error)}`;
       }

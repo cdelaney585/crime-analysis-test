@@ -1,8 +1,10 @@
 # Notebook web tools
 
-These notebooks contain synthetic-data analysis methods. They are not deployed
-web tools until an authorized owner configures, publishes, and tests them in
-ArcGIS Online.
+These notebooks contain synthetic-data analysis methods. The temporal profile
+has been published as an owner-private ArcGIS Online web tool and tested with
+synthetic success, failure, and cancellation jobs. The other local notebooks
+are not deployed web tools until an authorized owner configures, publishes, and
+tests them in ArcGIS Online.
 
 | Notebook | Inputs | Output |
 | --- | --- | --- |
@@ -50,12 +52,15 @@ Chromium browser.
 
 ## Connecting the temporal prototype
 
-After publishing and verifying the temporal tool, set
-`temporalProfileWebToolUrl` in `config.js` to its HTTPS GP task URL, and add its
-exact HTTPS origin (without a path or trailing slash) to
+The configured temporal tool is private to its owner. A known-result synthetic
+job and failure/cancellation jobs were verified; execution identity and
+second-account access remain unverified. For another deployment, publish and
+verify the tool, then set `temporalProfileWebToolUrl` in `config.js` to its HTTPS
+GP task URL and add its exact HTTPS origin (without a path or trailing slash) to
 `trustedWebToolOrigins`. These values are public configuration, not credentials.
 The app's temporal job prototype accepts the built-in synthetic dataset only.
 It sends timestamps to the configured tool, not the other incident attributes.
+Web-tool executions consume credits.
 
 ## Connecting the 80/20 concentration prototype
 

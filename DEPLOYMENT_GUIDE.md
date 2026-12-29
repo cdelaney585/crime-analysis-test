@@ -45,13 +45,18 @@ repository contents.
 Update `config.js` for the organization URL and OAuth client ID. The theme is
 defined in `styles.css`. Dark mode is the initial mode.
 
-The temporal profile remains disabled until its Notebook is published and
-verified. Set `temporalProfileWebToolUrl` to the HTTPS GP task URL and add its
-exact HTTPS origin to `trustedWebToolOrigins`; do not put credentials in either
-value. See `notebooks/README.md` for the tool contract and publication steps.
-The prototype accepts only built-in synthetic timestamps and uses a fixed UTC
-offset, not daylight-saving rules. A configured URL does not itself verify
-publication, access, execution identity, results, or sharing.
+The configured temporal prototype points to an owner-private ArcGIS Online
+Notebook web tool. Its synthetic known-result, failure, and cancellation jobs
+have been checked; other organization members cannot use it unless it is shared
+with them and their privileges permit execution. Execution identity and
+second-account access have not been independently verified. Web-tool runs consume
+credits. The prototype accepts only built-in synthetic timestamps and uses a
+fixed UTC offset, not daylight-saving rules.
+
+For another deployment, set `temporalProfileWebToolUrl` to its verified HTTPS GP
+task URL and add its exact HTTPS origin to `trustedWebToolOrigins`. Do not put
+credentials in either value. See `notebooks/README.md` for the tool contract and
+publication steps. A configured URL alone does not verify access or results.
 
 The 80/20 group concentration remains disabled until its Notebook is published
 and verified. Set `concentration8020WebToolUrl` to the HTTPS GP task URL and add
