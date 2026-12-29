@@ -58,15 +58,16 @@ task URL and add its exact HTTPS origin to `trustedWebToolOrigins`. Do not put
 credentials in either value. See `notebooks/README.md` for the tool contract and
 publication steps. A configured URL alone does not verify access or results.
 
-The 80/20 group concentration remains disabled until its Notebook is published
-and verified. Set `concentration8020WebToolUrl` to the HTTPS GP task URL and add
-its exact HTTPS origin to `trustedWebToolOrigins`; this origin list is shared
-with the temporal tool. Do not put credentials in configuration. The browser
-submits only the selected `district`, `crime_type`, or `offense` values from a
-ready built-in synthetic working set. The client reconciles the complete
-`concentration_json` result against those records before display. A configured
-URL does not verify publication, access, execution identity, or sharing; local
-tests do not establish service behavior. See `notebooks/README.md`.
+The configured 80/20 group concentration tool is also owner-private. A
+synthetic known-result job, including a cutoff tie and missing value, was
+verified; execution identity, failure/cancellation, and second-account access
+have not been independently verified for this tool. Runs consume credits.
+The browser submits only the selected `district`, `crime_type`, or `offense`
+values from a ready built-in synthetic working set, and reconciles the complete
+`concentration_json` result against those records before display. For another
+deployment, set `concentration8020WebToolUrl` and the shared
+`trustedWebToolOrigins` to the verified task URL and exact HTTPS origin; never
+put credentials in configuration. See `notebooks/README.md`.
 
 The map uses SDK components for its basemap gallery, layer list, feature details,
 home, zoom, and sketch tools. Sketch graphics are temporary and are not published

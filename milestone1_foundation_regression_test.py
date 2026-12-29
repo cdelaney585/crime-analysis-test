@@ -221,8 +221,8 @@ class FoundationRegressionTests(unittest.TestCase):
             'loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js")',
             "loadGeoprocessor: async () => window.mockGeoprocessor")
         config = (ROOT / "config.js").read_text(encoding="utf-8")
-        config = config.replace('concentration8020WebToolUrl: ""',
-                                'concentration8020WebToolUrl: "https://tools.example.test/task"')
+        config = re.sub(r'concentration8020WebToolUrl: "[^"]*"',
+                        'concentration8020WebToolUrl: "https://tools.example.test/task"', config)
         config = re.sub(r"trustedWebToolOrigins: \[[^\]]*\]",
                         'trustedWebToolOrigins: ["https://tools.example.test"]', config)
         self.page.route("**/app.js", lambda route: route.fulfill(

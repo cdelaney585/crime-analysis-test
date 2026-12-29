@@ -5,6 +5,6 @@ export const appConfig = {
   privateByDefault: true,
   organization: "localdeployment",
   temporalProfileWebToolUrl: "https://notebookswebtools7.arcgis.com/arcgis/rest/services/f09531a3709f40c190be592ef174bb8c/GPServer/Crime_Analysis_Workbench_Synthetic_Temporal_Profile_Prototype",
-  concentration8020WebToolUrl: "",
+  concentration8020WebToolUrl: "https://notebookswebtools7.arcgis.com/arcgis/rest/services/9fc6864b0c8f4653a5858fc2904a9c1b/GPServer/Crime_Analysis_Workbench_Synthetic_Concentration_Prototype",
   trustedWebToolOrigins: ["https://notebookswebtools7.arcgis.com"]
 };

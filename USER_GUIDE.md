@@ -63,9 +63,9 @@ daylight-saving changes. Its daily timeline lists only dates with incidents.
 Applying filters or changing the source clears the result.
 Only timestamps are sent to the configured tool.
 
-The **80/20 group concentration** prototype is also disabled until an authorized
-administrator configures a trusted HTTPS Notebook web tool. It accepts only the
-built-in synthetic dataset and lets you group by district, crime type, or offense
+The **80/20 group concentration** prototype also uses an owner-private web tool
+and consumes credits. Other users need authorized access and the run-web-tools
+privilege. It accepts only the built-in synthetic dataset and lets you group by district, crime type, or offense
 description. It sends only the selected group values and checks that every returned
 count reconciles with the submitted records before displaying an accessible ranked
 table. The top fifth uses the ceiling of one fifth of observed groups; ties at either

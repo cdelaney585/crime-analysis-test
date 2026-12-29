@@ -1,10 +1,10 @@
 # Notebook web tools
 
 These notebooks contain synthetic-data analysis methods. The temporal profile
-has been published as an owner-private ArcGIS Online web tool and tested with
-synthetic success, failure, and cancellation jobs. The other local notebooks
-are not deployed web tools until an authorized owner configures, publishes, and
-tests them in ArcGIS Online.
+and 80/20 concentration prototypes have been published as owner-private ArcGIS
+Online web tools and tested with synthetic fixtures. Temporal failure and
+cancellation jobs were also verified. The other local notebooks are not deployed
+web tools until an authorized owner configures, publishes, and tests them.
 
 | Notebook | Inputs | Output |
 | --- | --- | --- |
@@ -64,7 +64,10 @@ Web-tool executions consume credits.
 
 ## Connecting the 80/20 concentration prototype
 
-After an authorized owner has published and independently verified the tool, set
+The configured concentration tool is private to its owner. A synthetic
+known-result job including a tie and a missing value was verified; execution
+identity, failure/cancellation and second-account access remain unverified. For
+another deployment, publish and verify the tool, then set
 `concentration8020WebToolUrl` in `config.js` to its HTTPS GP task URL. Add the
 exact HTTPS origin (without a path or trailing slash) to
 `trustedWebToolOrigins`, which is also used by the temporal tool. These public
@@ -77,5 +80,5 @@ submits only the selected `district`, `crime_type`, or `offense` group values as
 credentials. The required String output is `concentration_json`; the browser
 validates its complete structure and reconciles every group and coverage count
 with the submitted synthetic records before showing a result. The UI explains
-cutoff ties, the top-fifth and 80% methods, and limitations. Local tests do not
-verify that a tool exists, is published, or behaves like any vendor product.
+cutoff ties, the top-fifth and 80% methods, and limitations. Web-tool executions
+consume credits. This prototype does not establish vendor equivalence.
