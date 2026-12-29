@@ -11,7 +11,7 @@ emergency-response system.
 Select **Sign in** and use an authorized ArcGIS Online account. Protected portal
 items and hosted output publishing require the account's privileges. Select
 **Sign out** to clear app credentials. This may not end a separate ArcGIS browser
-session.
+session. A loaded portal layer and its selected details are removed on sign-out.
 
 ## Filter incidents
 
@@ -24,8 +24,20 @@ session.
 
 - **Points** shows an incident symbol for each record.
 - **Heat** shows relative concentration.
-- **Clusters** is a reserved view label for grid concentration review.
-- Select a symbol to open incident attributes.
+- **Clusters** groups nearby incidents and displays the incident count in each cluster.
+- Select an incident or cluster to see its details in **Selected features** on
+  the right. When several features are selected, use the navigation controls in
+  that section. Selecting an empty area clears the selection.
+
+## Map tools
+
+- **Choose basemap** changes the background map.
+- **Manage layers** shows map layers and lets you change their visibility.
+- **Temporary sketches** in the filters panel contains the drawing tools. Sketches are not saved,
+  published, or used in the analysis and disappear when the page is reloaded.
+  Select **Finish sketching** to return to incident selection or **Clear
+  sketches** to remove the drawings. Sketching does not edit incidents.
+- **Home** returns to the initial map extent; **Zoom** changes map scale.
 
 ## Review patterns
 

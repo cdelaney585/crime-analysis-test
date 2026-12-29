@@ -7,6 +7,7 @@
 - A browser with ArcGIS SDK support
 - An ArcGIS Online account authorized to register browser apps
 - ArcGIS publishing and storage privileges when testing hosted outputs
+- ArcGIS Maps SDK for JavaScript 5.1 loaded from its CDN
 
 ## Local test
 
@@ -43,6 +44,11 @@ repository contents.
 
 Update `config.js` for the organization URL and OAuth client ID. The theme is
 defined in `styles.css`. Dark mode is the initial mode.
+
+The map uses SDK components for its basemap gallery, layer list, feature details,
+home, zoom, and sketch tools. Sketch graphics are temporary and are not published
+or used as feature edits. Verify these controls and feature selection when upgrading
+the SDK.
 
 ## Hosted output publishing
 

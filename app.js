@@ -7,20 +7,21 @@ const $arcgisReady = new Promise((resolve) => {
 
 let mapElement;
 let view;
-let GraphicsLayer;
 let Graphic;
 let Point;
 let FeatureLayer;
+let GraphicsLayer;
 let PopupTemplate;
 let SimpleMarkerSymbol;
 let HeatmapRenderer;
 let SimpleRenderer;
-let ClassBreaksRenderer;
 let identityManager;
 let OAuthInfo;
 let syntheticRecords = [];
-let graphicsLayer;
+let syntheticLayer;
 let activeFeatureLayer;
+let sketchLayer;
+let selectionRequest = 0;
 let signedInCredential = null;
 
 const $ = (id) => document.getElementById(id);
@@ -106,26 +107,24 @@ async function initializeArcGIS() {
   const modules = await window.$arcgis.import([
     "@arcgis/core/Graphic.js",
     "@arcgis/core/geometry/Point.js",
-    "@arcgis/core/layers/GraphicsLayer.js",
     "@arcgis/core/layers/FeatureLayer.js",
+    "@arcgis/core/layers/GraphicsLayer.js",
     "@arcgis/core/PopupTemplate.js",
     "@arcgis/core/symbols/SimpleMarkerSymbol.js",
     "@arcgis/core/renderers/HeatmapRenderer.js",
     "@arcgis/core/renderers/SimpleRenderer.js",
-    "@arcgis/core/renderers/ClassBreaksRenderer.js",
     "@arcgis/core/identity/IdentityManager.js",
     "@arcgis/core/identity/OAuthInfo.js"
   ]);
   [
     Graphic,
     Point,
-    GraphicsLayer,
     FeatureLayer,
+    GraphicsLayer,
     PopupTemplate,
     SimpleMarkerSymbol,
     HeatmapRenderer,
     SimpleRenderer,
-    ClassBreaksRenderer,
     identityManager,
     OAuthInfo
   ] = modules;
@@ -140,8 +139,11 @@ async function initializeArcGIS() {
   }
   view = mapElement.view;
   if (!view) throw new Error("The ArcGIS map view did not initialize.");
-  graphicsLayer = new GraphicsLayer({ title: "Synthetic incidents" });
-  view.map.add(graphicsLayer);
+
+  sketchLayer = new GraphicsLayer({ title: "Temporary sketches" });
+  view.map.add(sketchLayer);
+  $("map-sketch").layer = sketchLayer;
+  mapElement.addEventListener("arcgisViewClick", selectMapFeatures);
 
   if (appConfig.appId.startsWith("REPLACE")) {
     $("signin-button").title = "Register OAuth app ID in config.js";
@@ -194,6 +196,13 @@ async function portalSignOut() {
     identityManager.destroyCredentials();
   }
   signedInCredential = null;
+  if (activeFeatureLayer) {
+    view.map.remove(activeFeatureLayer);
+    activeFeatureLayer = null;
+    updateSyntheticMap(getFilteredRecords());
+  } else {
+    clearFeatureSelection();
+  }
   setSignedOut();
   showAlert("App credentials cleared. This does not necessarily end another ArcGIS browser session.");
 }
@@ -221,43 +230,24 @@ function getFilteredRecords() {
   });
 }
 
-function setHeatMode(enabled) {
-  if (!graphicsLayer) return;
-  graphicsLayer.renderer = enabled
-    ? new HeatmapRenderer({
-        colorStops: [
-          { color: "rgba(0,0,0,0)", ratio: 0 },
-          { color: "#003B5C", ratio: 0.25 },
-          { color: "#F2A900", ratio: 0.55 },
-          { color: "#FFFFFF", ratio: 1 }
-        ],
-        radius: 12,
-        maxDensity: 0.035,
-        minDensity: 0
-      })
-    : new SimpleRenderer({
-        symbol: new SimpleMarkerSymbol({
-          style: "circle",
-          size: 7,
-          color: "#F2A900",
-          outline: { color: "#071824", width: 1 }
-        })
-      });
+function createIncidentRenderer() {
+  return new SimpleRenderer({
+    symbol: new SimpleMarkerSymbol({
+      style: "circle",
+      size: 7,
+      color: "#F2A900",
+      outline: { color: "#071824", width: 1 }
+    })
+  });
 }
 
-function updateSyntheticMap(records) {
-  if (!graphicsLayer) return;
-  graphicsLayer.removeAll();
-
-  const graphics = records.map((record) => new Graphic({
-    geometry: new Point({ longitude: record.longitude, latitude: record.latitude }),
-    attributes: record,
-    popupTemplate: new PopupTemplate({
+function createIncidentPopupTemplate() {
+  return new PopupTemplate({
       title: "{incident_id} — {offense}",
       content: [{
         type: "fields",
         fieldInfos: [
-          { fieldName: "incident_date", label: "Incident date" },
+          { fieldName: "incident_date", label: "Incident date", format: { dateFormat: "short-date-short-time" } },
           { fieldName: "crime_type", label: "Crime type" },
           { fieldName: "nibrs_code", label: "NIBRS code" },
           { fieldName: "district", label: "District" },
@@ -268,10 +258,139 @@ function updateSyntheticMap(records) {
           { fieldName: "suspect_count", label: "Suspect count" }
         ]
       }]
-    })
+    });
+}
+
+function createSyntheticFeatureLayer(records) {
+  const graphics = records.map((record) => new Graphic({
+    geometry: new Point({
+      longitude: record.longitude,
+      latitude: record.latitude,
+      spatialReference: { wkid: 4326 }
+    }),
+    attributes: {
+      ...record,
+      incident_date: new Date(record.incident_date).getTime()
+    },
+    popupTemplate: createIncidentPopupTemplate()
   }));
-  graphicsLayer.addMany(graphics);
-  setHeatMode($("view-mode").value === "heat");
+  return new FeatureLayer({
+    title: "Synthetic incidents",
+    source: graphics,
+    objectIdField: "OBJECTID",
+    geometryType: "point",
+    spatialReference: { wkid: 4326 },
+    fields: [
+      { name: "OBJECTID", alias: "Object ID", type: "oid" },
+      { name: "incident_id", alias: "Incident ID", type: "string" },
+      { name: "incident_date", alias: "Incident date", type: "date" },
+      { name: "crime_type", alias: "Crime type", type: "string" },
+      { name: "offense", alias: "Offense", type: "string" },
+      { name: "nibrs_code", alias: "NIBRS code", type: "string" },
+      { name: "district", alias: "District", type: "string" },
+      { name: "location", alias: "Location", type: "string" },
+      { name: "mo", alias: "M.O.", type: "string" },
+      { name: "weapon", alias: "Weapon", type: "string" },
+      { name: "victim_count", alias: "Victim count", type: "integer" },
+      { name: "suspect_count", alias: "Suspect count", type: "integer" }
+    ],
+    renderer: createIncidentRenderer(),
+    popupTemplate: createIncidentPopupTemplate(),
+    outFields: ["*"]
+  });
+}
+
+function applyViewMode(layer, mode) {
+  if (!layer) return;
+  if (layer.geometryType !== "point") {
+    showAlert("Heat and cluster views require a point feature layer.", "warning");
+    return;
+  }
+
+  if (mode === "heat") {
+    layer.featureReduction = null;
+    layer.renderer = new HeatmapRenderer({
+      colorStops: [
+        { color: "rgba(0,0,0,0)", ratio: 0 },
+        { color: "rgba(0,59,92,0.65)", ratio: 0.25 },
+        { color: "rgba(242,169,0,0.85)", ratio: 0.6 },
+        { color: "rgba(239,78,56,1)", ratio: 1 }
+      ],
+      radius: 24,
+      maxDensity: 0.035,
+      minDensity: 0
+    });
+    return;
+  }
+
+  layer.renderer = createIncidentRenderer();
+  layer.featureReduction = mode === "clusters"
+    ? {
+        type: "cluster",
+        clusterRadius: "60px",
+        clusterMinSize: "24px",
+        labelingInfo: [{
+          labelExpressionInfo: { expression: "$feature.cluster_count" },
+          labelPlacement: "center-center",
+          deconflictionStrategy: "none",
+          symbol: {
+            type: "text",
+            color: "#ffffff",
+            haloColor: "#0b1f2a",
+            haloSize: 1,
+            font: { size: 11, weight: "bold" }
+          }
+        }],
+        popupTemplate: new PopupTemplate({
+          title: "Incident cluster",
+          content: "{cluster_count} incidents in this cluster."
+        })
+      }
+    : null;
+}
+
+function applyCurrentViewMode() {
+  applyViewMode(activeFeatureLayer || syntheticLayer, $("view-mode").value);
+}
+
+function clearFeatureSelection(message = "Select an incident or cluster on the map to see details.") {
+  selectionRequest += 1;
+  $("selected-features").features = [];
+  $("selected-features").open = false;
+  $("feature-status").textContent = message;
+}
+
+async function selectMapFeatures(event) {
+  if ($("map-sketch").activeTool) return;
+  clearFeatureSelection("Loading feature details...");
+  const request = selectionRequest;
+  try {
+    const generator = await mapElement.fetchPopupFeatures(event.detail.screenPoint, {
+      pointerType: event.detail.pointerType
+    });
+    const features = [];
+    for await (const feature of generator) features.push(feature);
+    if (request !== selectionRequest) return;
+    $("selected-features").features = features;
+    $("selected-features").open = features.length > 0;
+    $("feature-status").textContent = features.length ? "" : "No features selected. Select an incident or cluster on the map.";
+  } catch (error) {
+    if (request !== selectionRequest) return;
+    console.error("Could not retrieve map feature details.", error);
+    clearFeatureSelection("Feature details could not be loaded. Try selecting again.");
+    showAlert("Feature details could not be loaded. Check the browser console for details.", "danger");
+  }
+}
+
+function updateSyntheticMap(records) {
+  if (!view || activeFeatureLayer) return;
+  clearFeatureSelection();
+  const visible = syntheticLayer ? syntheticLayer.visible : true;
+  if (syntheticLayer) view.map.remove(syntheticLayer);
+  syntheticLayer = createSyntheticFeatureLayer(records);
+  syntheticLayer.visible = visible;
+  view.map.add(syntheticLayer, 0);
+  applyCurrentViewMode();
   updateChartsAndPatterns(records);
 }
 
@@ -360,11 +479,18 @@ async function loadPortalItem() {
     return;
   }
   try {
-    activeFeatureLayer = new FeatureLayer({ portalItem: { id: itemId } });
-    await activeFeatureLayer.load();
-    view.map.removeAll();
-    view.map.add(activeFeatureLayer);
-    graphicsLayer = null;
+    const layer = new FeatureLayer({ portalItem: { id: itemId } });
+    await layer.load();
+    if (layer.geometryType !== "point") {
+      throw new Error("Heat and cluster views require a point feature layer.");
+    }
+    if (!layer.popupTemplate) layer.popupTemplate = layer.createPopupTemplate();
+    clearFeatureSelection();
+    if (activeFeatureLayer) view.map.remove(activeFeatureLayer);
+    if (syntheticLayer) view.map.remove(syntheticLayer);
+    activeFeatureLayer = layer;
+    view.map.add(activeFeatureLayer, 0);
+    applyCurrentViewMode();
     const count = await activeFeatureLayer.queryFeatureCount();
     $("incident-count").textContent = count.toLocaleString();
     showAlert(`Loaded portal layer: ${activeFeatureLayer.title}`);
@@ -551,7 +677,13 @@ async function initializeApp() {
     updateSyntheticMap(getFilteredRecords());
   });
   $("view-mode").addEventListener("calciteSegmentedControlChange", (event) => {
-    setHeatMode(event.target.value === "heat");
+    clearFeatureSelection();
+    applyViewMode(activeFeatureLayer || syntheticLayer, event.target.value);
+  });
+  $("finish-sketching").addEventListener("click", () => $("map-sketch").cancel());
+  $("clear-sketches").addEventListener("click", () => {
+    $("map-sketch").cancel();
+    sketchLayer.removeAll();
   });
   $("signin-button").addEventListener("click", handleSignIn);
   $("signout-button").addEventListener("click", portalSignOut);

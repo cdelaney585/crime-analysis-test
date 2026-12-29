@@ -7,8 +7,9 @@ or emergency-response system.
 ## Features
 
 - 14-day default incident filter with crime, text, and custom date filters
-- Point, heat map, and exploratory grid concentration views
-- Incident popups and chart summaries
+- Point, heat map, and cluster views with incident counts
+- Selected-feature details, basemap gallery, layer list, and temporary sketch tools
+- Incident and cluster details and chart summaries
 - Descriptive crime-type, district, time-of-day, and grid patterns
 - ArcGIS user OAuth sign-in and sign-out
 - Private hosted feature service publishing for authorized signed-in users

@@ -70,6 +70,11 @@ calcite-navigation {
   min-height: 480px;
 }
 
+#selected-features {
+  display: block;
+  width: 100%;
+}
+
 calcite-shell-panel {
   --calcite-shell-panel-width: 20rem;
   display: block;
