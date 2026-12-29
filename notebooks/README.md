@@ -10,6 +10,7 @@ ArcGIS Online.
 | `descriptive_statistics.ipynb` | `records_json` (String), `attribute` (String) | `statistics_json` (String) |
 | `near_repeat.ipynb` | Projected event records, distance/time bins, linear unit, permutation count and seed | `analysis_json` (String) |
 | `narrative_search.ipynb` | Narrative records, literal include and exclude phrases, whole-word option, context length | `search_results_json` (String) |
+| `concentration_80_20.ipynb` | Synthetic records and explicit group attribute | `concentration_json` (String) |
 
 Each notebook describes its input schema, output, assumptions, and publication
 steps. Configure the matching parameters in the ArcGIS Online notebook editor,
@@ -24,6 +25,8 @@ explicitly projected coordinates and a conditional permutation test; its
 notebook documents pair counting, limits, and interpretation. These tools do
 not make predictions. The narrative search is a bounded literal-search
 prototype; it does not implement regex, extraction, or identity resolution.
+The concentration prototype counts supplied groups and explicitly reports
+rounding and ties; it does not infer geography or establish vendor parity.
 
 Each notebook embeds its corresponding Python implementation so it does not
 depend on the author's workspace. After changing an implementation, update its
@@ -34,6 +37,7 @@ python -m unittest discover -s tests -p test_temporal_profile.py -v
 python -m unittest discover -s tests -p test_descriptive_statistics.py -v
 python -m unittest discover -s tests -p test_near_repeat.py -v
 python -m unittest discover -s tests -p test_narrative_search.py -v
+python -m unittest discover -s tests -p test_concentration_80_20.py -v
 ```
 
 These local tests do not establish that a web tool is published, that its
