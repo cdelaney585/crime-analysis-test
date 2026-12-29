@@ -23,11 +23,11 @@ Open `http://localhost:8080/`.
 
 Register an OAuth-enabled browser app in ArcGIS Online. Add:
 
-- `http://localhost:8080/oauth-callback.html`
-- `https://cdelaney585.github.io/crime-analysis-test/oauth-callback.html`
+- `http://localhost:8080/index.html`
+- `https://cdelaney585.github.io/crime-analysis-test/index.html`
 
-Set the app's public OAuth client ID in `config.js`. Do not put a client secret,
-password, access token, or API key in browser files.
+The public OAuth client ID is configured in `config.js`. Do not put a client
+secret, password, access token, or API key in browser files.
 
 ## GitHub Pages
 

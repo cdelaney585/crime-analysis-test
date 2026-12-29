@@ -27,11 +27,6 @@ let signedInCredential = null;
 
 const $ = (id) => document.getElementById(id);
 
-function appBaseUrl() {
-  const path = location.pathname.endsWith("/") ? location.pathname : location.pathname.replace(/[^/]*$/, "");
-  return `${location.origin}${path}`;
-}
-
 function showAlert(message, kind = "info") {
   $("app-alert").kind = kind;
   $("alert-message").textContent = message;
@@ -158,7 +153,6 @@ async function initializeArcGIS() {
     const oauthInfo = new OAuthInfo({
       appId: appConfig.appId,
       portalUrl: appConfig.portalUrl,
-      popupCallbackUrl: `${appBaseUrl()}oauth-callback.html`,
       flowType: "auto"
     });
     identityManager.registerOAuthInfos([oauthInfo]);

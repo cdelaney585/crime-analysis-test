@@ -23,10 +23,10 @@ This is a plain static app; Node.js is not required.
 1. Use a permitted local HTTPS or HTTP static web server.
 2. Open the repository in VS Code.
 3. Register an OAuth browser app in `https://localdeployment.maps.arcgis.com`.
-4. Add the exact local callback URL and deployed callback URL:
-   - `http://localhost:<port>/oauth-callback.html`
-   - `https://cdelaney585.github.io/crime-analysis-test/oauth-callback.html`
-5. Set `appId` in `config.js`.
+4. Add the exact local app URL and deployed app URL as OAuth redirect URLs:
+   - `http://localhost:8080/index.html`
+   - `https://cdelaney585.github.io/crime-analysis-test/index.html`
+5. The public client ID is configured in `config.js`.
 6. Verify the ArcGIS organization URL and account privileges.
 7. Run the app at the local server origin.
 
