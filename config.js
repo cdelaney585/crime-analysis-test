@@ -3,5 +3,7 @@ export const appConfig = {
   appId: "1hx64AUuxMFAGYxI",
   defaultSampleCount: 1000,
   privateByDefault: true,
-  organization: "localdeployment"
+  organization: "localdeployment",
+  temporalProfileWebToolUrl: "",
+  trustedWebToolOrigins: []
 };

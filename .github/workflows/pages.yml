@@ -23,17 +23,29 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Verify runtime files
+      - name: Test notebook analyses
+        run: |
+          python -m unittest discover -s tests -p test_temporal_profile.py
+          python -m unittest discover -s tests -p test_descriptive_statistics.py
+          python -m unittest discover -s tests -p test_near_repeat.py
+          python -m unittest discover -s tests -p test_narrative_search.py
+      - name: Prepare site
         run: |
           test -f index.html
           test -f styles.css
           test -f app.js
+          test -f config.js
+          test -f web-tool.js
+          test -f temporal-profile.js
+          test -f temporal-workflow.js
+          mkdir site
+          cp index.html styles.css app.js config.js web-tool.js temporal-profile.js temporal-workflow.js site/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

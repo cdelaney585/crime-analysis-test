@@ -17,6 +17,8 @@ or emergency-response system.
 - Dark/light accessible theme modes
 - Browser print-to-PDF report
 - In-app help
+- Complete portal working-set loading with field mapping, sublayer selection, and paged feature transfer
+- Synthetic/portal map, feature table, charts, patterns, and reports based on the applied records
 
 ## Local setup
 
@@ -78,4 +80,27 @@ theme contrast, and the actual GitHub Pages base path.
 
 NIBRS field selections and custom agency terminology must be validated against the
 agency's approved data standard. Descriptive patterns are not predictive findings.
+
+## Milestone 1 working-set behavior
+
+The synthetic dataset and each portal load use one filtered record set. Portal
+loads require sign-in, an item ID, a point sublayer, a compatible date/time field,
+object-ID queries, and complete transfer within service limits. The app maps fields
+automatically, labels ambiguous matches, and lets analysts correct mappings.
+Required missing mappings disable affected workflows. Date boundaries include the
+entire start/end calendar days in browser-local time. Missing/invalid portal dates
+are reported and excluded by date filtering; missing/invalid point geometry rejects
+the load explicitly instead of producing partial analysis.
+
+The app compares object-ID lists and counts before and after retrieval, and
+rejects missing, duplicate, or unexpected IDs. It requests WGS84 geometry and
+rejects invalid or non-WGS84 responses. These checks do not provide a transactional
+snapshot: edits to existing records during loading may not be detected.
+
+For in-page integrations, `window.crimeAnalysisDataFoundation.getSnapshot()`
+returns copies of the **applied** records, mappings, filters, status and revision.
+Unapplied edits to filter controls do not change the snapshot. Listen for the
+payload-free document `working-set-changed` event and re-read the snapshot;
+loading or failed states have no records. Records can be sensitive and must not
+be logged, persisted, or sent to external services without approval.
 

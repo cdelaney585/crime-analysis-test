@@ -1,4 +1,5 @@
 import { appConfig } from "./config.js";
+import { initializeTemporalWorkflow } from "./temporal-workflow.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -23,10 +24,48 @@ let activeFeatureLayer;
 let sketchLayer;
 let selectionRequest = 0;
 let signedInCredential = null;
+let workingSetRequest = 0;
+let workingSet = null;
+let sourceRevision = 0;
+let mappingState = null;
+let appliedRecords = [];
+let appliedFilters = null;
+let workingStatus = "loading";
+let snapshotRevision = 0;
+
+function notifyWorkingSet() {
+  snapshotRevision++;
+  document.dispatchEvent(new CustomEvent("working-set-changed"));
+}
+
+function clearWorkingResults(message, status = "error") {
+  workingStatus = status;
+  appliedRecords = [];
+  appliedFilters = null;
+  clearFeatureSelection(message);
+  if (view && syntheticLayer) view.map.remove(syntheticLayer);
+  if (view && activeFeatureLayer) view.map.remove(activeFeatureLayer);
+  syntheticLayer = null;
+  activeFeatureLayer = null;
+  const table = $("working-feature-table");
+  table.highlightIds?.removeAll();
+  table.layer = null;
+  table.hidden = true;
+  $("export-pdf").disabled = true;
+  updateChartsAndPatterns([]);
+  $("feature-table-status").textContent = message;
+  notifyWorkingSet();
+}
 const narrowScreen = window.matchMedia("(max-width: 1100px)");
 const compactHeader = window.matchMedia("(max-width: 420px)");
 
 const $ = (id) => document.getElementById(id);
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;"
+  }[character]));
+}
 
 function setPane(shell, paneId, focus = false) {
   const actions = shell.querySelectorAll("calcite-action[data-pane]");
@@ -85,7 +124,7 @@ function showAlert(message, kind = "info") {
 }
 
 function isoDate(date) {
-  return date.toISOString().slice(0, 10);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function daysAgo(days) {
@@ -244,17 +283,25 @@ async function handleSignedIn() {
 }
 
 async function portalSignOut() {
+  sourceRevision++;
+  workingSetRequest++;
+  clearWorkingResults("Signing out...", "loading");
   if (signedInCredential) {
     identityManager.destroyCredentials();
   }
   signedInCredential = null;
+  workingSet = null;
+  mappingState = setSyntheticMappings();
+  $("apply-filter").disabled = false;
+  $("reset-filter").disabled = false;
   if (activeFeatureLayer) {
     view.map.remove(activeFeatureLayer);
     activeFeatureLayer = null;
-    updateSyntheticMap(getFilteredRecords());
-  } else {
-    clearFeatureSelection();
   }
+  if (syntheticLayer) view.map.remove(syntheticLayer);
+  syntheticLayer = null;
+  refreshCrimeChoices(syntheticRecords);
+  applyCurrentDatasetFilters();
   setSignedOut();
   showAlert("App credentials cleared. This does not necessarily end another ArcGIS browser session.");
 }
@@ -265,17 +312,170 @@ function setSignedOut() {
   $("user-status").textContent = "Signed out";
 }
 
+const canonicalFields = [
+  { key: "incidentId", label: "Incident ID", required: false, aliases: ["incident_id", "incidentid", "case_number", "casenum", "objectid"], types: ["string", "integer", "oid", "small-integer", "big-integer"] },
+  { key: "incidentDate", label: "Incident date/time", required: true, aliases: ["incident_date", "incidentdatetime", "date", "datetime", "event_date", "reported_date", "occurreddate"], types: ["date"] },
+  { key: "crimeType", label: "Crime type", required: false, aliases: ["crime_type", "crimetype", "category", "ucr", "nibrs", "offense_code", "primary_type"], types: ["string"] },
+  { key: "offense", label: "Offense description", required: false, aliases: ["offense", "offensedescription", "description", "charge", "nibrs_crime"], types: ["string"] },
+  { key: "district", label: "District", required: false, aliases: ["district", "district_name", "beat", "sector", "zone", "area"], types: ["string"] },
+  { key: "location", label: "Location text", required: false, aliases: ["location", "address", "location_description", "block"], types: ["string"] },
+  { key: "mo", label: "M.O.", required: false, aliases: ["mo", "modus_operandi", "method", "modus", "narrative"], types: ["string"] },
+  { key: "weapon", label: "Weapon", required: false, aliases: ["weapon", "weapon_type", "weaponused"], types: ["string"] },
+  { key: "victimCount", label: "Victim count", required: false, aliases: ["victim_count", "victims", "victimcount"], types: ["integer", "small-integer", "big-integer", "double"] },
+  { key: "suspectCount", label: "Suspect count", required: false, aliases: ["suspect_count", "suspects", "suspectcount"], types: ["integer", "small-integer", "big-integer", "double"] }
+];
+
+function normalizeFieldName(name) {
+  return String(name || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function compatibleField(field, definition) {
+  return definition.types.includes(field.type);
+}
+
+function autoMapFields(fields) {
+  const mappings = {};
+  const uncertainties = {};
+  fields = Array.isArray(fields) ? fields : [];
+  canonicalFields.forEach((definition) => {
+    const aliases = definition.aliases.map(normalizeFieldName);
+    const candidates = fields.filter((field) => compatibleField(field, definition)).map((field) => {
+      const name = aliases.indexOf(normalizeFieldName(field.name));
+      const alias = aliases.indexOf(normalizeFieldName(field.alias));
+      const score = name >= 0 ? 1000 - name : alias >= 0 ? 500 - alias : 0;
+      return { field, score };
+    }).filter((candidate) => candidate.score > 0)
+      .sort((a, b) => b.score - a.score || a.field.name.localeCompare(b.field.name));
+    const best = candidates[0]?.field || null;
+    mappings[definition.key] = best ? best.name : null;
+    uncertainties[definition.key] = candidates.length > 1
+      ? `Ambiguous: ${candidates.map(({ field }) => field.name).join(", ")}. Best match: ${best.name}; review this mapping.`
+      : best ? "Automatically matched; verify this mapping." : "No compatible named field found; select one if available.";
+  });
+  return { mappings, uncertainties };
+}
+
+function setSyntheticMappings() {
+  const fields = [
+    { name: "OBJECTID", alias: "Object ID", type: "oid" },
+    { name: "incident_id", alias: "Incident ID", type: "string" },
+    { name: "incident_date", alias: "Incident date", type: "date" },
+    { name: "crime_type", alias: "Crime type", type: "string" },
+    { name: "offense", alias: "Offense", type: "string" },
+    { name: "district", alias: "District", type: "string" },
+    { name: "location", alias: "Location", type: "string" },
+    { name: "mo", alias: "M.O.", type: "string" },
+    { name: "weapon", alias: "Weapon", type: "string" },
+    { name: "victim_count", alias: "Victim count", type: "integer" },
+    { name: "suspect_count", alias: "Suspect count", type: "integer" }
+  ];
+  const result = autoMapFields(fields);
+  if (!result.mappings.incidentId) result.mappings.incidentId = "OBJECTID";
+  result.fields = fields;
+  result.synthetic = true;
+  renderFieldMappings(fields, result);
+  return result;
+}
+
+function renderFieldMappings(fields, mappingResult) {
+  const list = $("field-mapping-list");
+  list.replaceChildren();
+  canonicalFields.forEach((definition) => {
+    const row = document.createElement("div");
+    row.className = "mapping-row";
+    if ((mappingResult.uncertainties[definition.key] || "").startsWith("Ambiguous")) row.classList.add("mapping-uncertain");
+    const label = document.createElement("label");
+    label.textContent = `${definition.label}${definition.required ? " (required)" : ""}`;
+    const select = document.createElement("calcite-select");
+    select.dataset.mappingKey = definition.key;
+    select.setAttribute("aria-label", definition.label);
+    select.disabled = !!mappingResult.synthetic;
+    const none = document.createElement("calcite-option");
+    none.value = "";
+    none.label = "Not mapped";
+    select.append(none);
+    fields.forEach((field) => {
+      const option = document.createElement("calcite-option");
+      option.value = field.name;
+      option.label = `${field.alias || field.name} (${field.type})`;
+      select.append(option);
+    });
+    select.value = mappingResult.mappings[definition.key] || "";
+    select.addEventListener("calciteSelectChange", () => {
+      if (mappingState !== mappingResult) return;
+      const selectedField = fields.find((field) => field.name === select.value);
+      if (select.value && (!selectedField || !compatibleField(selectedField, definition))) {
+        mappingResult.mappings[definition.key] = null;
+        mappingResult.uncertainties[definition.key] = `Incompatible field type: ${selectedField ? selectedField.type : "unknown"}. Select a compatible field.`;
+        select.value = "";
+      } else {
+        mappingResult.mappings[definition.key] = select.value || null;
+        mappingResult.uncertainties[definition.key] = select.value
+          ? "Manually corrected."
+          : "No field mapped.";
+      }
+      note.textContent = mappingResult.uncertainties[definition.key];
+      row.classList.toggle("mapping-uncertain", note.textContent.startsWith("Ambiguous"));
+      const missing = canonicalFields.filter((item) => item.required && !mappingResult.mappings[item.key]);
+      $("mapping-status").textContent = missing.length
+        ? `Missing required mapping: ${missing.map((item) => item.label).join(", ")}. Affected workflows are disabled.`
+        : "Review automatic and uncertain matches before use.";
+      applyMappingAndRefresh();
+    });
+    const note = document.createElement("div");
+    note.className = "mapping-note";
+    note.textContent = mappingResult.uncertainties[definition.key];
+    row.append(label, select, note);
+    list.append(row);
+  });
+  const missing = canonicalFields.filter((definition) => definition.required && !mappingResult.mappings[definition.key]);
+  if (missing.length) {
+    $("mapping-status").textContent = `Missing required mapping: ${missing.map((item) => item.label).join(", ")}. Affected workflows are disabled.`;
+  } else {
+    $("mapping-status").textContent = mappingResult.synthetic
+      ? "Synthetic field mappings are fixed."
+      : "Review automatic and uncertain matches before use.";
+  }
+}
+
 function getFilteredRecords() {
-  const start = $("start-date").value ? new Date(`${$("start-date").value}T00:00:00`) : daysAgo(14);
-  const end = $("end-date").value ? new Date(`${$("end-date").value}T23:59:59`) : new Date();
-  const crime = $("crime-filter").value;
-  const text = $("text-filter").value.trim().toLowerCase();
-  return syntheticRecords.filter((record) => {
-    const date = new Date(record.incident_date);
-    if (date < start || date > end) return false;
-    if (crime !== "all" && record.crime_type !== crime) return false;
+  const records = workingSet ? workingSet.records : syntheticRecords;
+  return filterWorkingRecords(records);
+}
+
+function filterWorkingRecords(records) {
+  const startValue = $("start-date").value;
+  const endValue = $("end-date").value;
+  if (!startValue && !endValue) return [];
+
+  const parseBoundary = (value, endOfDay) => {
+    if (!value) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}`);
+    return Number.isNaN(date.getTime()) || isoDate(date) !== value ? null : date.getTime();
+  };
+  const start = parseBoundary(startValue, false);
+  const end = parseBoundary(endValue, true);
+  if (startValue && start === null) throw new Error("The start date is invalid.");
+  if (endValue && end === null) throw new Error("The end date is invalid.");
+  if (start !== null && end !== null && start > end) throw new Error("The start date must be on or before the end date.");
+
+  const crime = $("crime-filter").value || "all";
+  const text = ($("text-filter").value || "").trim().toLowerCase();
+  return records.filter((record) => {
+    const date = record.incident_date instanceof Date
+      ? record.incident_date
+      : new Date(record.incident_date);
+    const timestamp = date.getTime();
+    if (Number.isNaN(timestamp)) return false;
+    if (start !== null && timestamp < start) return false;
+    if (end !== null && timestamp > end) return false;
+    if (crime !== "all" && String(record.crime_type || "").toLowerCase() !== String(crime).toLowerCase()) return false;
     if (text) {
-      const haystack = `${record.offense} ${record.mo} ${record.weapon} ${record.location} ${record.district}`.toLowerCase();
+      const haystack = [
+        record.offense, record.mo, record.weapon, record.location,
+        record.district, record.crime_type
+      ].map((value) => String(value || "")).join(" ").toLowerCase();
       if (!haystack.includes(text)) return false;
     }
     return true;
@@ -334,6 +534,7 @@ function createSyntheticFeatureLayer(records) {
     spatialReference: { wkid: 4326 },
     fields: [
       { name: "OBJECTID", alias: "Object ID", type: "oid" },
+      { name: "source_object_id", alias: "Source object ID", type: "double" },
       { name: "incident_id", alias: "Incident ID", type: "string" },
       { name: "incident_date", alias: "Incident date", type: "date" },
       { name: "crime_type", alias: "Crime type", type: "string" },
@@ -421,8 +622,17 @@ async function selectMapFeatures(event) {
       pointerType: event.detail.pointerType
     });
     const features = [];
-    for await (const feature of generator) features.push(feature);
+    for await (const feature of generator) {
+      if (feature.layer === syntheticLayer) features.push(feature);
+    }
     if (request !== selectionRequest) return;
+    const ids = $("working-feature-table").highlightIds;
+    if (ids) {
+      ids.removeAll();
+      const feature = features.find((item) => item.layer === syntheticLayer && !item.isAggregate);
+      const id = feature?.getObjectId();
+      if (id != null) ids.add(id);
+    }
     $("selected-features").features = features;
     $("selected-features").open = features.length > 0;
     $("feature-status").textContent = features.length ? "" : "No features selected. Select an incident or cluster on the map.";
@@ -436,22 +646,92 @@ async function selectMapFeatures(event) {
 }
 
 function updateSyntheticMap(records) {
-  if (!view || activeFeatureLayer) return;
+  if (!view) return;
   clearFeatureSelection();
-  const visible = syntheticLayer ? syntheticLayer.visible : true;
+  $("working-feature-table").highlightIds?.removeAll();
+  const visible = (syntheticLayer || activeFeatureLayer) ? (syntheticLayer || activeFeatureLayer).visible : true;
+  if (activeFeatureLayer) view.map.remove(activeFeatureLayer);
   if (syntheticLayer) view.map.remove(syntheticLayer);
+  activeFeatureLayer = null;
   syntheticLayer = createSyntheticFeatureLayer(records);
   syntheticLayer.visible = visible;
+  syntheticLayer.title = workingSet ? `${workingSet.sourceLabel} — filtered` : "Synthetic incidents";
   view.map.add(syntheticLayer, 0);
   applyCurrentViewMode();
   updateChartsAndPatterns(records);
+  updateFeatureTable(syntheticLayer, records);
+  appliedRecords = records.slice();
+  appliedFilters = {
+    start: $("start-date").value, end: $("end-date").value,
+    crime: $("crime-filter").value || "all", text: $("text-filter").value || ""
+  };
+  workingStatus = "ready";
+  $("export-pdf").disabled = false;
+  notifyWorkingSet();
+}
+
+function refreshCrimeChoices(records) {
+  const select = $("crime-filter");
+  const previous = select.value || "all";
+  const choices = [...new Set(records.map((record) => String(record.crime_type || "").trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  if (previous !== "all" && !choices.includes(previous)) choices.push(previous);
+  select.replaceChildren();
+  const all = document.createElement("calcite-option");
+  all.value = "all";
+  all.label = "All crime types";
+  select.append(all);
+  choices.forEach((choice) => {
+    const option = document.createElement("calcite-option");
+    option.value = choice;
+    option.label = choice;
+    select.append(option);
+  });
+  select.value = choices.includes(previous) ? previous : "all";
+  const hasCrimeMapping = !workingSet || !!(mappingState && mappingState.mappings.crimeType);
+  select.disabled = !hasCrimeMapping;
+  if (!hasCrimeMapping) select.value = "all";
+  select.title = hasCrimeMapping
+    ? "Filter by crime type"
+    : "Crime type filtering is unavailable until a compatible crime type field is mapped.";
+}
+
+function updateFeatureTable(layer, records) {
+  const table = $("working-feature-table");
+  table.layer = layer;
+  table.hidden = false;
+  $("feature-table-status").textContent = `${records.length.toLocaleString()} filtered records. Use the table to review and select features.`;
+  if (!table.dataset.selectionSyncInstalled) {
+    table.dataset.selectionSyncInstalled = "true";
+    const synchronizeSelection = async () => {
+      const selectedLayer = table.layer;
+      const ids = table.highlightIds?.toArray() || [];
+      const request = ++selectionRequest;
+      if (!selectedLayer || !ids.length) {
+        clearFeatureSelection();
+        return;
+      }
+      try {
+        const result = await selectedLayer.queryFeatures({ objectIds: ids, outFields: ["*"], returnGeometry: true });
+        if (request !== selectionRequest || selectedLayer !== table.layer) return;
+        $("selected-features").features = result.features;
+        $("selected-features").open = result.features.length > 0;
+        $("feature-status").textContent = result.features.length ? "" : "No selected features.";
+      } catch {
+        if (request === selectionRequest) clearFeatureSelection("Selected feature details could not be loaded.");
+      }
+    };
+    table.addEventListener("arcgisSelectionChange", synchronizeSelection);
+  }
 }
 
 function counted(values) {
   return values.reduce((map, value) => {
-    map[value] = (map[value] || 0) + 1;
+    if (value === null || value === undefined || String(value).trim() === "") return map;
+    const key = String(value);
+    map[key] = (map[key] || 0) + 1;
     return map;
-  }, {});
+  }, Object.create(null));
 }
 
 function renderBars(containerId, counts, maxRows = 6) {
@@ -462,13 +742,14 @@ function renderBars(containerId, counts, maxRows = 6) {
   entries.forEach(([label, count]) => {
     const row = document.createElement("div");
     row.className = "bar-row";
-    row.innerHTML = `<span>${label}</span><div class="bar-track"><div class="bar-fill" style="width:${(count / max) * 100}%"></div></div><strong>${count}</strong>`;
+    row.innerHTML = `<span>${escapeHtml(label)}</span><div class="bar-track"><div class="bar-fill" style="width:${(count / max) * 100}%"></div></div><strong>${count}</strong>`;
     container.append(row);
   });
 }
 
 function getTimeBucket(dateText) {
   const hour = new Date(dateText).getHours();
+  if (!Number.isFinite(hour)) return null;
   if (hour < 6) return "00–05";
   if (hour < 12) return "06–11";
   if (hour < 18) return "12–17";
@@ -476,6 +757,7 @@ function getTimeBucket(dateText) {
 }
 
 function gridKey(record) {
+  if (!Number.isFinite(record.latitude) || !Number.isFinite(record.longitude)) return null;
   const lat = (Math.floor(record.latitude / 0.02) * 0.02).toFixed(3);
   const lon = (Math.floor(record.longitude / 0.02) * 0.02).toFixed(3);
   return `${lat},${lon}`;
@@ -515,10 +797,77 @@ function updateChartsAndPatterns(records) {
   patterns.forEach((pattern) => {
     const card = document.createElement("div");
     card.className = "pattern-card";
-    card.innerHTML = `<strong>${pattern.title}</strong>${pattern.detail}`;
+    const title = document.createElement("strong");
+    title.textContent = pattern.title;
+    card.append(title, document.createTextNode(pattern.detail));
     patternList.append(card);
   });
   $("pattern-count").textContent = patterns.length;
+}
+
+async function retrieveCompleteFeatures(layer, isCurrent) {
+  const oidField = layer.objectIdField;
+  if (!oidField || typeof layer.queryObjectIds !== "function") {
+    throw new Error("The layer does not support object ID queries required for complete retrieval.");
+  }
+  const ids = await layer.queryObjectIds({ where: "1=1" });
+  if (!isCurrent()) return null;
+  const count = await layer.queryFeatureCount({ where: "1=1" });
+  if (!isCurrent()) return null;
+  if (!Array.isArray(ids) || ids.some((id) => !Number.isSafeInteger(id)) || new Set(ids).size !== ids.length) {
+    throw new Error("The service returned invalid or duplicate object IDs.");
+  }
+  if (!Number.isSafeInteger(count) || count !== ids.length) {
+    throw new Error("The service returned an incomplete object ID list.");
+  }
+  ids.sort((a, b) => a - b);
+  const found = new Map();
+  const fetchBatch = async (batch) => {
+    if (!isCurrent()) return;
+    const result = await layer.queryFeatures({
+      objectIds: batch, where: "1=1", outFields: ["*"], returnGeometry: true,
+      outSpatialReference: { wkid: 4326 }
+    });
+    if (!isCurrent()) return;
+    const features = result.features || [];
+    if (features.length < batch.length && batch.length > 1) {
+      const middle = Math.floor(batch.length / 2);
+      await fetchBatch(batch.slice(0, middle));
+      await fetchBatch(batch.slice(middle));
+      return;
+    }
+    if (features.length !== batch.length) {
+      throw new Error("The service returned incomplete features for the requested object IDs.");
+    }
+    const expected = new Set(batch);
+    for (const feature of features) {
+      const id = feature.attributes?.[oidField];
+      if (!expected.has(id) || found.has(id)) throw new Error("The service returned duplicate or unexpected object IDs.");
+      const geometry = feature.geometry;
+      const sr = geometry?.spatialReference || result.spatialReference;
+      if (!geometry || (sr?.wkid !== 4326 && sr?.latestWkid !== 4326) ||
+          !Number.isFinite(geometry.x) || !Number.isFinite(geometry.y) ||
+          geometry.x < -180 || geometry.x > 180 || geometry.y < -90 || geometry.y > 90) {
+        throw new Error("A feature has missing, invalid, or non-WGS84 point geometry.");
+      }
+      found.set(id, feature);
+    }
+  };
+  const batchSize = Math.max(1, Math.min(2000, layer.capabilities?.query?.maxRecordCount || layer.maxRecordCount || 1000));
+  for (let start = 0; start < ids.length && isCurrent(); start += batchSize) {
+    await fetchBatch(ids.slice(start, start + batchSize));
+  }
+  if (!isCurrent()) return null;
+  if (found.size !== ids.length) throw new Error("The service returned an incomplete feature set.");
+  const finalIds = await layer.queryObjectIds({ where: "1=1" });
+  if (!isCurrent()) return null;
+  const finalCount = await layer.queryFeatureCount({ where: "1=1" });
+  if (!isCurrent()) return null;
+  if (!Array.isArray(finalIds) || finalIds.length !== ids.length ||
+      finalCount !== ids.length || new Set(finalIds).size !== ids.length || finalIds.some((id) => !found.has(id))) {
+    throw new Error("The source changed during retrieval; retry loading the layer.");
+  }
+  return ids.map((id) => found.get(id));
 }
 
 async function loadPortalItem() {
@@ -531,24 +880,119 @@ async function loadPortalItem() {
     showAlert("Sign in before loading private portal content.", "warning");
     return;
   }
+  let sublayerIndex = Number($("sublayer-index").value);
+  if ($("sublayer-index").value && (!Number.isInteger(sublayerIndex) || sublayerIndex < 0)) {
+    showAlert("Sublayer index must be a non-negative integer.", "warning");
+    return;
+  }
+  if (!$("sublayer-index").value) sublayerIndex = 0;
+  const requestRevision = ++sourceRevision;
+  workingSetRequest++;
+  const thisRequest = workingSetRequest;
+  const isCurrent = () => requestRevision === sourceRevision && thisRequest === workingSetRequest;
+  workingSet = null;
+  mappingState = null;
+  $("field-mapping-list").replaceChildren();
+  clearWorkingResults("Loading portal records...", "loading");
+  $("apply-filter").disabled = true;
+  $("reset-filter").disabled = true;
+
   try {
-    const layer = new FeatureLayer({ portalItem: { id: itemId } });
+    const layer = new FeatureLayer({ portalItem: { id: itemId }, layerId: sublayerIndex });
     await layer.load();
+    if (!isCurrent()) return;
     if (layer.geometryType !== "point") {
-      throw new Error("Heat and cluster views require a point feature layer.");
+      throw new Error("The selected sublayer is not a point feature layer.");
     }
-    if (!layer.popupTemplate) layer.popupTemplate = layer.createPopupTemplate();
-    clearFeatureSelection();
-    if (activeFeatureLayer) view.map.remove(activeFeatureLayer);
-    if (syntheticLayer) view.map.remove(syntheticLayer);
-    activeFeatureLayer = layer;
-    view.map.add(activeFeatureLayer, 0);
-    applyCurrentViewMode();
-    const count = await activeFeatureLayer.queryFeatureCount();
-    $("incident-count").textContent = count.toLocaleString();
-    showAlert(`Loaded portal layer: ${activeFeatureLayer.title}`);
+    const queryCaps = layer.capabilities && layer.capabilities.query;
+    if (!queryCaps || queryCaps.supported === false) {
+      throw new Error("This feature sublayer does not support the required query operations.");
+    }
+    const features = await retrieveCompleteFeatures(layer, isCurrent);
+    if (!isCurrent()) return;
+    const nextMapping = autoMapFields(layer.fields || []);
+    nextMapping.fields = layer.fields || [];
+    mappingState = nextMapping;
+    workingSet = {
+      source: "portal",
+      sourceLabel: `${layer.title || "Portal layer"} (sublayer ${sublayerIndex})`,
+      itemId,
+      sublayerId: sublayerIndex,
+      objectIdField: layer.objectIdField,
+      fields: nextMapping.fields,
+      mapping: { ...nextMapping.mappings },
+      records: [],
+      rawFeatures: features,
+      revision: requestRevision,
+      incomplete: false,
+      excludedMissingDate: 0,
+      provenance: {
+        sourceUrl: `${appConfig.portalUrl}/sharing/rest/content/items/${itemId}`,
+        loadedAt: new Date().toISOString()
+      }
+    };
+    renderFieldMappings(nextMapping.fields, nextMapping);
+    $("reset-filter").disabled = false;
+    applyMappingAndRefresh();
+    if (workingStatus === "ready") showAlert(`Loaded ${features.length.toLocaleString()} complete records from ${workingSet.sourceLabel}. ${workingSet.excludedMissingDate} records have missing or invalid dates.`);
   } catch (error) {
+    if (!isCurrent()) return;
+    workingSet = null;
+    $("apply-filter").disabled = true;
+    $("reset-filter").disabled = true;
+    clearWorkingResults("No working records: the portal query failed or is incomplete.");
     showAlert(error?.message || "The portal item could not be loaded.", "danger");
+  }
+}
+
+function normalizePortalFeature(feature, mapping, index, objectIdField) {
+  const attributes = feature.attributes || {};
+  const geometry = feature.geometry;
+  const rawId = mapping.incidentId ? attributes[mapping.incidentId] : null;
+  const rawDate = mapping.incidentDate ? attributes[mapping.incidentDate] : null;
+  const date = rawDate instanceof Date ? rawDate : new Date(typeof rawDate === "number" ? rawDate : String(rawDate || ""));
+  return {
+    OBJECTID: index + 1,
+    source_object_id: attributes[objectIdField],
+    incident_id: rawId == null ? `PORTAL-${index + 1}` : String(rawId),
+    incident_date: Number.isNaN(date.getTime()) ? "" : date.toISOString(),
+    crime_type: mapping.crimeType ? attributes[mapping.crimeType] : "",
+    offense: mapping.offense ? attributes[mapping.offense] : "",
+    district: mapping.district ? attributes[mapping.district] : "",
+    location: mapping.location ? attributes[mapping.location] : "",
+    mo: mapping.mo ? attributes[mapping.mo] : "",
+    weapon: mapping.weapon ? attributes[mapping.weapon] : "",
+    victim_count: mapping.victimCount ? attributes[mapping.victimCount] : 0,
+    suspect_count: mapping.suspectCount ? attributes[mapping.suspectCount] : 0,
+    longitude: geometry.x,
+    latitude: geometry.y
+  };
+}
+
+function applyMappingAndRefresh() {
+  if (!workingSet || workingSet.source !== "portal") {
+    return;
+  }
+  sourceRevision++;
+  workingSetRequest++;
+  try {
+    if (!mappingState.mappings.incidentDate) {
+      throw new Error("The incident date/time field is required. Select a compatible date field.");
+    }
+    const normalized = (workingSet.rawFeatures || []).map((feature, index) =>
+      normalizePortalFeature(feature, mappingState.mappings, index, workingSet.objectIdField)
+    );
+    workingSet.excludedMissingDate = normalized.filter((record) => !record.incident_date).length;
+    workingSet.mapping = { ...mappingState.mappings };
+    workingSet.records = normalized;
+    $("apply-filter").disabled = false;
+    refreshCrimeChoices(normalized);
+    updateSyntheticMap(getFilteredRecords());
+  } catch (error) {
+    workingSet.records = [];
+    $("apply-filter").disabled = true;
+    clearWorkingResults("No working records: correct the field mapping.");
+    showAlert(error.message, "danger");
   }
 }
 
@@ -683,9 +1127,42 @@ function applySavedTheme() {
   document.querySelector('meta[name="theme-color"]').content = mode === "dark" ? "#071824" : "#F7F7F7";
 }
 
+function applyCurrentDatasetFilters() {
+  sourceRevision++;
+  workingSetRequest++;
+  try {
+    if (workingStatus !== "ready" && !workingSet && mappingState !== null && !syntheticRecords.length) throw new Error("No dataset is ready.");
+    const records = getFilteredRecords();
+    updateSyntheticMap(records);
+  } catch (error) {
+    clearWorkingResults("No working records: correct the filter values.");
+    showAlert(error.message, "danger");
+  }
+}
+
+function useSyntheticDataset() {
+  sourceRevision++;
+  workingSetRequest++;
+  clearWorkingResults("Switching to synthetic dataset...", "loading");
+  workingSet = null;
+  mappingState = setSyntheticMappings();
+  if (activeFeatureLayer) {
+    view.map.remove(activeFeatureLayer);
+    activeFeatureLayer = null;
+  }
+  $("apply-filter").disabled = false;
+  $("reset-filter").disabled = false;
+  refreshCrimeChoices(syntheticRecords);
+  applyCurrentDatasetFilters();
+  showAlert("Synthetic dataset restored.");
+}
+
 function exportPdfReport() {
-  const start = $("start-date").value;
-  const end = $("end-date").value;
+  if (workingStatus !== "ready" || !appliedFilters) return;
+  const start = appliedFilters.start;
+  const end = appliedFilters.end;
+  const crime = appliedFilters.crime;
+  const text = appliedFilters.text.trim();
   const count = $("incident-count").textContent;
   const patternText = Array.from($("pattern-list").children, (card) =>
     `${card.querySelector("strong").textContent}: ${card.lastChild.textContent}`
@@ -699,10 +1176,10 @@ function exportPdfReport() {
     body{font-family:Arial,sans-serif;color:#141414;margin:40px} h1{color:#003B5C}
     .meta{border-bottom:1px solid #ccc;padding-bottom:12px}.caveat{background:#f2f2f2;padding:12px}
   </style></head><body><h1>Crime Analysis Workbench — Pattern Report</h1>
-  <div class="meta"><strong>Scope:</strong> ${start} to ${end}<br><strong>Incidents:</strong> ${count}</div>
-  <h2>Detected patterns</h2><p>${patternText.replace(/\n/g, "<br>")}</p>
-  <p class="caveat"><strong>Caution:</strong> Exploratory synthetic analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
-  <script>window.onload=()=>window.print()<\\/script></body></html>`);
+  <div class="meta"><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
+  <h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>
+  <p class="caveat"><strong>Caution:</strong> Exploratory analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
+  <script>window.onload=()=>window.print()</script></body></html>`);
   reportWindow.document.close();
 }
 
@@ -715,22 +1192,53 @@ async function initializeApp() {
   $("help-modal").removeAttribute("open");
   setDateControls();
   syntheticRecords = createSyntheticRecords();
+  mappingState = setSyntheticMappings();
+  workingSet = null;
   await initializeArcGIS();
+  refreshCrimeChoices(syntheticRecords);
   updateSyntheticMap(getFilteredRecords());
+  window.crimeAnalysisDataFoundation = Object.freeze({
+    getSnapshot: () => ({
+      source: workingSet ? workingSet.source : "synthetic",
+      sourceLabel: workingSet ? workingSet.sourceLabel : "Synthetic dataset",
+      itemId: workingSet ? workingSet.itemId : null,
+      sublayerId: workingSet ? workingSet.sublayerId : null,
+      provenance: workingSet ? { ...workingSet.provenance } : null,
+      revision: snapshotRevision,
+      status: workingStatus,
+      mapping: mappingState ? { ...mappingState.mappings } : {},
+      uncertainties: mappingState ? { ...mappingState.uncertainties } : {},
+      incomplete: !!(workingSet && workingSet.incomplete),
+      excludedMissingDate: workingSet ? workingSet.excludedMissingDate || 0 : 0,
+      filters: appliedFilters ? { ...appliedFilters } : null,
+      records: appliedRecords.map((record) => ({ ...record }))
+    }),
+    getFilteredRecords: () => appliedRecords.map((record) => ({ ...record })),
+    getMapping: () => (mappingState ? { ...mappingState.mappings } : {})
+  });
+  initializeTemporalWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    isSignedIn: () => !!signedInCredential,
+    loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
+    toolUrl: appConfig.temporalProfileWebToolUrl,
+    trustedOrigins: appConfig.trustedWebToolOrigins,
+    runButton: $("temporal-run"),
+    cancelButton: $("temporal-cancel"),
+    offsetInput: $("temporal-offset"),
+    status: $("temporal-status"),
+    summary: $("temporal-summary"),
+    grid: $("temporal-grid")
+  });
 
   $("apply-filter").addEventListener("click", () => {
-    if (activeFeatureLayer) {
-      showAlert("Portal layer filtering must be submitted through the portal query controls in the next integration pass.");
-      return;
-    }
-    updateSyntheticMap(getFilteredRecords());
+    applyCurrentDatasetFilters();
   });
   $("reset-filter").addEventListener("click", () => {
     $("start-date").value = isoDate(daysAgo(14));
     $("end-date").value = isoDate(new Date());
     $("crime-filter").value = "all";
     $("text-filter").value = "";
-    updateSyntheticMap(getFilteredRecords());
+    applyCurrentDatasetFilters();
   });
   $("view-mode").addEventListener("calciteSegmentedControlChange", (event) => {
     clearFeatureSelection();
@@ -753,6 +1261,7 @@ async function initializeApp() {
     $("help-modal").classList.remove("help-open");
   });
   $("load-item").addEventListener("click", loadPortalItem);
+  $("use-synthetic").addEventListener("click", useSyntheticDataset);
   $("publish-synthetic").addEventListener("click", publishSyntheticLayer);
   $("export-pdf").addEventListener("click", exportPdfReport);
 }

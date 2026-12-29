@@ -54,16 +54,38 @@ Open **Patterns** on the right rail. The pane reports the most frequent crime ty
 most populated grid concentration. These are descriptive summaries of the selected
 records, not causation claims or forecasts.
 
+The **Temporal profile** is an unpublished-tool prototype for the built-in synthetic
+dataset only. When an administrator has configured a verified web tool, sign in,
+enter a fixed UTC offset in minutes, and select **Run temporal profile**. Its
+weekday/hour table uses that offset for every incident; it does not account for
+daylight-saving changes. Applying filters or changing the source clears the result.
+Only timestamps are sent to the configured tool.
+
 ## Export
 
 Select **Export PDF report**. The browser print dialog can save or print the report.
 The report identifies the date scope, incident count, detected summaries, and caution
-about synthetic/exploratory use.
+about exploratory use. It also lists the applied crime and text filters and, for
+a portal layer, its item ID and sublayer. Unapplied filter edits are not included.
 
 ## Load a portal layer
 
 Open **Data** on the left rail. Sign in, enter a hosted feature item ID, and select **Load portal layer**. Private
 items require access through the signed-in account.
+Optionally enter a sublayer index. The app retrieves point features by object ID
+in batches and checks the IDs and counts before and after loading. It refuses
+missing features and unsupported ID queries. It cannot detect every edit to
+existing records made during loading; reload if the source is changing.
+The table retains the source object ID alongside the temporary local object ID.
+
+## Field mapping
+
+Open **Data** and review **Field mapping** after loading portal content. The app
+automatically chooses compatible fields and labels uncertain or ambiguous matches.
+Use each mapping selector to correct a match. A missing or incompatible incident
+date/time field disables the working dataset. Missing optional fields disable only
+their affected filters or summaries. The app reports records with missing or invalid
+dates as excluded from date-filtered results.
 
 ## Publish synthetic data
 

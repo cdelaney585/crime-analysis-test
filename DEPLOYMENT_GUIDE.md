@@ -45,6 +45,14 @@ repository contents.
 Update `config.js` for the organization URL and OAuth client ID. The theme is
 defined in `styles.css`. Dark mode is the initial mode.
 
+The temporal profile remains disabled until its Notebook is published and
+verified. Set `temporalProfileWebToolUrl` to the HTTPS GP task URL and add its
+exact HTTPS origin to `trustedWebToolOrigins`; do not put credentials in either
+value. See `notebooks/README.md` for the tool contract and publication steps.
+The prototype accepts only built-in synthetic timestamps and uses a fixed UTC
+offset, not daylight-saving rules. A configured URL does not itself verify
+publication, access, execution identity, results, or sharing.
+
 The map uses SDK components for its basemap gallery, layer list, feature details,
 home, zoom, and sketch tools. Sketch graphics are temporary and are not published
 or used as feature edits. Verify these controls and feature selection when upgrading
@@ -61,6 +69,21 @@ create-service and addToDefinition workflow. Verify the resulting item, owner,
 schema, sharing, feature count, and map appearance before reuse.
 
 No destructive cleanup is performed automatically.
+
+## Milestone 1 portal verification
+
+Test portal loading with a point hosted fixture, including an item with more than
+one query page, an empty result, end/start date boundaries, missing and ambiguous
+fields, and a sublayer with incompatible geometry or unsupported object-ID queries.
+Verify that the map, accessible feature table, incident count, charts, patterns,
+selected-feature details, and report all show the same filtered record set.
+The app reports incomplete transfer or missing required mappings instead of
+combining a portal count with synthetic summaries.
+Verify table selection and map highlighting in the target browser and SDK version.
+The map uses the feature-table component's `highlightIds` and
+`arcgisSelectionChange`; cluster aggregates do not select individual table rows.
+Hosted-service, authentication, and concurrent-edit checks require an authorized
+fixture; mock browser tests are not a substitute.
 
 ## Operations
 

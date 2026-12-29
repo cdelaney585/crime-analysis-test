@@ -170,6 +170,61 @@ calcite-panel {
   margin-bottom: 0.25rem;
 }
 
+.field-mapping-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mapping-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.7fr) minmax(8rem, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.mapping-row calcite-select {
+  margin: 0;
+}
+
+.mapping-note {
+  grid-column: 1 / -1;
+  color: var(--calcite-color-text-2);
+  font-size: 0.75rem;
+}
+
+.mapping-uncertain {
+  border-left: 3px solid var(--calcite-color-status-warning, #d97706);
+  padding-left: 0.5rem;
+}
+
+#working-feature-table {
+  display: block;
+  width: 100%;
+  min-height: 18rem;
+}
+
+.temporal-grid-container {
+  overflow-x: auto;
+}
+
+.temporal-grid {
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.temporal-grid th,
+.temporal-grid td {
+  border: 1px solid var(--calcite-color-border-1);
+  padding: 0.3rem;
+  text-align: center;
+}
+
+.temporal-grid caption {
+  text-align: left;
+  padding-block: 0.5rem;
+}
+
 .help-modal {
   display: none !important;
 }

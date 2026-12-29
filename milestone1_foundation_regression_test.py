@@ -1,0 +1,352 @@
+import os
+import threading
+import unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+class FoundationRegressionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.chdir(ROOT)
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        self.page = self.browser.new_page(timezone_id="America/Chicago")
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        source = source.replace(
+            "initializeApp().catch((error) => {",
+            """window.testFoundation = {
+              autoMapFields, normalizePortalFeature, retrieveCompleteFeatures,
+              loadPortalItem, applyMappingAndRefresh, applyCurrentDatasetFilters, selectMapFeatures,
+              setLayer: (layer) => { FeatureLayer = layer; },
+              signIn: () => { signedInCredential = { userId: 'test' }; },
+              mapping: () => mappingState,
+              activeLayer: () => syntheticLayer,
+              mockMap: (map) => { mapElement = map || document.getElementById('main-map'); },
+              stubIdentity: () => { identityManager = { destroyCredentials() {} }; },
+              signOut: portalSignOut
+            };
+            initializeApp().catch((error) => {""",
+        )
+        self.page.route("**/app.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=source))
+        self.page.goto(f"http://127.0.0.1:{self.server.server_port}/index.html")
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation", timeout=30000)
+
+    def tearDown(self):
+        self.page.close()
+
+    def install_service(self, options="{}"):
+        self.page.evaluate("""(options) => {
+          window.events = 0;
+          document.addEventListener('working-set-changed', () => window.events++);
+          const date = Date.now();
+          window.fixture = [1,2,3,4,5].map(i => ({
+            attributes: { OID: i, case_number: 'DUPLICATE', incident_date: date,
+              crime_type: i % 2 ? '__proto__' : 'OTHER', district: null },
+            geometry: { x: -87 + i * .001, y: 41, spatialReference: { wkid: 4326 } }
+          }));
+          window.calls = [];
+          class Service {
+            constructor() {
+              this.title = 'Mock source'; this.geometryType = 'point';
+              this.objectIdField = 'OID'; this.maxRecordCount = 2;
+              this.capabilities = { query: { supported: true, maxRecordCount: 2 } };
+              this.fields = [
+                {name:'OID',type:'oid'}, {name:'case_number',type:'string'},
+                {name: options.noDate ? 'mystery' : 'incident_date',type:'date'},
+                {name:'crime_type',type:'string'}, {name:'district',type:'string'}
+              ];
+            }
+            async load() {}
+            async queryObjectIds() { return [5,4,3,2,1]; }
+            async queryFeatureCount() { return 5; }
+            async queryFeatures(q) {
+              window.calls.push(q);
+              if (options.delay) await new Promise(resolve => setTimeout(resolve, options.delay));
+              let features = window.fixture.filter(f => q.objectIds.includes(f.attributes.OID));
+              if (options.duplicate && q.objectIds.length === 2) features = [features[0], features[0]];
+              if (options.missing && q.objectIds.includes(1)) features = features.filter(f => f.attributes.OID !== 1);
+              if (options.truncated && q.objectIds.length > 1) features = features.slice(0, 1);
+              if (options.projected) features = features.map(f => ({...f, geometry: {...f.geometry, spatialReference: {wkid:3857}}}));
+              if (options.invalidCoordinates) features = features.map(f => ({...f, geometry: {...f.geometry, x:999}}));
+              return {features, exceededTransferLimit: true};
+            }
+          }
+          window.testFoundation.setLayer(Service);
+          window.testFoundation.signIn();
+          document.getElementById('item-id').value = 'mock';
+        }""", __import__("json").loads(options))
+
+    def test_paged_portal_filters_ids_geometry_choices_and_snapshot(self):
+        self.install_service()
+        result = self.page.evaluate("""async () => {
+          const a = document.getElementById('start-date');
+          const b = document.getElementById('end-date');
+          a.value = '2000-01-01'; b.value = '2100-01-01';
+          document.getElementById('text-filter').value = 'other';
+          await window.testFoundation.loadPortalItem();
+          const first = window.crimeAnalysisDataFoundation.getSnapshot();
+          const choices = [...document.querySelectorAll('#crime-filter calcite-option')].map(x => x.value);
+          document.getElementById('text-filter').value = '__proto__';
+          const beforeApply = window.crimeAnalysisDataFoundation.getSnapshot();
+          window.testFoundation.applyCurrentDatasetFilters();
+          const afterApply = window.crimeAnalysisDataFoundation.getSnapshot();
+          return {first, choices, beforeApply, afterApply, calls, events,
+            count: document.getElementById('incident-count').textContent,
+            pattern: document.getElementById('pattern-list').textContent};
+        }""")
+        self.assertEqual(len(result["first"]["records"]), 2)
+        self.assertEqual(result["first"]["records"], result["beforeApply"]["records"])
+        self.assertEqual(len(result["afterApply"]["records"]), 3)
+        self.assertEqual(result["count"], "3")
+        self.assertEqual([r["OBJECTID"] for r in result["afterApply"]["records"]], [1, 3, 5])
+        self.assertEqual([r["source_object_id"] for r in result["afterApply"]["records"]], [1, 3, 5])
+        self.assertEqual(result["afterApply"]["itemId"], "mock")
+        self.assertEqual(result["afterApply"]["sublayerId"], 0)
+        self.assertEqual([r["incident_id"] for r in result["afterApply"]["records"]], ["DUPLICATE"] * 3)
+        self.assertIn("__proto__", result["choices"])
+        self.assertIn("OTHER", result["choices"])
+        self.assertNotIn("undefined", result["pattern"])
+        self.assertNotIn("NaN", result["pattern"])
+        self.assertTrue(all(c["outSpatialReference"]["wkid"] == 4326 for c in result["calls"]))
+        self.assertGreaterEqual(len(result["calls"]), 3)
+        self.assertGreaterEqual(result["events"], 3)
+
+    def test_short_batches_are_split_and_retried(self):
+        self.install_service('{"truncated":true}')
+        result = self.page.evaluate("""async () => {
+          await testFoundation.loadPortalItem();
+          return {snapshot: crimeAnalysisDataFoundation.getSnapshot(), calls: calls.length};
+        }""")
+        self.assertEqual(result["snapshot"]["status"], "ready")
+        self.assertGreater(result["calls"], 3)
+
+    def test_local_date_boundaries_include_the_complete_day(self):
+        self.install_service()
+        result = self.page.evaluate("""async () => {
+          const dates = ['2024-01-15T05:59:59.999Z', '2024-01-15T06:00:00.000Z',
+            '2024-01-16T05:59:59.999Z', '2024-01-16T06:00:00.000Z',
+            '2024-01-17T06:00:00.000Z'];
+          fixture.forEach((f, index) => f.attributes.incident_date = Date.parse(dates[index]));
+          document.getElementById('start-date').value = '2024-01-15';
+          document.getElementById('end-date').value = '2024-01-15';
+          await testFoundation.loadPortalItem();
+          return crimeAnalysisDataFoundation.getSnapshot();
+        }""")
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual([r["OBJECTID"] for r in result["records"]], [2, 3])
+
+    def test_temporal_controls_run_with_mocked_service_and_clear_on_filter(self):
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        source = source.replace("isSignedIn: () => !!signedInCredential",
+                                "isSignedIn: () => true")
+        source = source.replace(
+            'loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js")',
+            "loadGeoprocessor: async () => window.mockGeoprocessor")
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        config = config.replace('temporalProfileWebToolUrl: ""',
+                                'temporalProfileWebToolUrl: "https://tools.example.test/task"')
+        config = config.replace("trustedWebToolOrigins: []",
+                                'trustedWebToolOrigins: ["https://tools.example.test"]')
+        self.page.route("**/app.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=source))
+        self.page.route("**/config.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=config))
+        self.page.add_init_script("""(() => {
+          window.mockGeoprocessor = {async submitJob(url, parameters) {
+            window.submittedUrl = url;
+            const records = JSON.parse(parameters.incidents_json);
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            const counts = days.flatMap((weekday, weekday_index) =>
+              Array.from({length: 24}, (_, hour) => ({weekday, weekday_index, hour, count: 0})));
+            records.forEach(({timestamp}) => {
+              const date = new Date(timestamp);
+              counts[((date.getUTCDay() + 6) % 7) * 24 + date.getUTCHours()].count++;
+            });
+            const profile = {counts, timezone_offset_minutes: 0, summary: {
+              total_records: records.length, valid_records: records.length,
+              missing_timestamps: 0, invalid_records: 0}};
+            return {jobId: 'mock', jobStatus: 'job-succeeded',
+              async waitForJobCompletion() { return this; },
+              async fetchResultData() { return {value: JSON.stringify(profile)}; }};
+          }};
+        })();""")
+        self.page.reload()
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation")
+        self.page.evaluate("document.getElementById('temporal-run').click()")
+        self.page.wait_for_function(
+            "document.getElementById('temporal-status').textContent.includes('completed')")
+        self.assertEqual(self.page.evaluate("window.submittedUrl"), "https://tools.example.test/task")
+        self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 168)
+        self.page.evaluate("document.getElementById('apply-filter').click()")
+        self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 0)
+
+    def test_sdk_geoprocessor_loader_exposes_submit_job(self):
+        result = self.page.evaluate("""async () => {
+          const module = await window.$arcgis.import("@arcgis/core/rest/geoprocessor.js");
+          return typeof module?.submitJob;
+        }""")
+        self.assertEqual(result, "function")
+
+    def test_missing_mapping_can_be_corrected(self):
+        self.install_service('{"noDate":true}')
+        result = self.page.evaluate("""async () => {
+          await testFoundation.loadPortalItem();
+          const invalid = crimeAnalysisDataFoundation.getSnapshot();
+          for (const f of fixture) f.attributes.mystery = f.attributes.incident_date;
+          const selector = document.querySelector('[data-mapping-key=incidentDate]');
+          selector.value = 'mystery';
+          selector.dispatchEvent(new CustomEvent('calciteSelectChange'));
+          return {invalid, fixed: crimeAnalysisDataFoundation.getSnapshot(),
+            disabled: document.getElementById('export-pdf').disabled};
+        }""")
+        self.assertEqual(result["invalid"]["status"], "error")
+        self.assertEqual(result["invalid"]["records"], [])
+        self.assertEqual(result["fixed"]["status"], "ready")
+        self.assertFalse(result["disabled"])
+
+    def test_failed_or_stale_load_invalidates_snapshot_and_table(self):
+        for options in ('{"duplicate":true}', '{"missing":true}', '{"projected":true}', '{"invalidCoordinates":true}'):
+            with self.subTest(options=options):
+                self.install_service(options)
+                result = self.page.evaluate("""async () => {
+                  const previous = crimeAnalysisDataFoundation.getSnapshot().revision;
+                  await testFoundation.loadPortalItem();
+                  return {snapshot: crimeAnalysisDataFoundation.getSnapshot(), previous,
+                    disabled: document.getElementById('export-pdf').disabled,
+                    layer: !!document.getElementById('working-feature-table').layer};
+                }""")
+                self.assertEqual(result["snapshot"]["status"], "error")
+                self.assertGreater(result["snapshot"]["revision"], result["previous"])
+                self.assertEqual(result["snapshot"]["records"], [])
+                self.assertTrue(result["disabled"])
+                self.assertFalse(result["layer"])
+
+    def test_mapping_exact_priority_and_incompatible_fields(self):
+        result = self.page.evaluate("""() => testFoundation.autoMapFields([
+          {name:'date_extra',type:'date'}, {name:'incident_date',type:'date'},
+          {name:'event_date',type:'date'}, {name:'incident_id',type:'date'},
+          {name:'moose',type:'string'}])""")
+        self.assertEqual(result["mappings"]["incidentDate"], "incident_date")
+        self.assertIn("Ambiguous", result["uncertainties"]["incidentDate"])
+        self.assertIsNone(result["mappings"]["mo"])
+        self.assertIsNone(result["mappings"]["incidentId"])
+
+    def test_loading_event_and_stale_query_on_source_switch(self):
+        self.install_service('{"delay":150}')
+        result = self.page.evaluate("""async () => {
+          const before = crimeAnalysisDataFoundation.getSnapshot();
+          const pending = testFoundation.loadPortalItem();
+          const during = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('use-synthetic').click();
+          const switched = crimeAnalysisDataFoundation.getSnapshot();
+          await pending;
+          return {before, during, switched, after: crimeAnalysisDataFoundation.getSnapshot(), events};
+        }""")
+        self.assertEqual(result["during"]["status"], "loading")
+        self.assertEqual(result["during"]["records"], [])
+        self.assertGreater(result["during"]["revision"], result["before"]["revision"])
+        self.assertEqual(result["after"]["source"], "synthetic")
+        self.assertEqual(result["after"]["revision"], result["switched"]["revision"])
+        self.assertGreaterEqual(result["events"], 3)
+
+    def test_report_and_snapshot_ignore_unapplied_filter_edits(self):
+        result = self.page.evaluate("""() => {
+          const before = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('start-date').value = '2000-01-01';
+          document.getElementById('text-filter').value = 'unapplied text';
+          let html = '';
+          const original = window.open;
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          window.open = original;
+          return {before, after: crimeAnalysisDataFoundation.getSnapshot(), html};
+        }""")
+        self.assertEqual(result["before"], result["after"])
+        self.assertIn(result["before"]["filters"]["start"], result["html"])
+        self.assertNotIn("2000-01-01", result["html"])
+        self.assertNotIn("unapplied text", result["html"])
+
+    def test_report_contains_applied_filters_and_portal_identity(self):
+        self.install_service()
+        result = self.page.evaluate("""async () => {
+          document.getElementById('text-filter').value = '<other>';
+          await testFoundation.loadPortalItem();
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('text-filter').value = 'unapplied text';
+          document.getElementById('export-pdf').click();
+          return html;
+        }""")
+        self.assertIn("&lt;other&gt;", result)
+        self.assertIn("<strong>Item ID:</strong> mock", result)
+        self.assertIn("<strong>Sublayer:</strong> 0", result)
+        self.assertNotIn("unapplied text", result)
+
+    def test_signout_invalidates_and_restores_synthetic(self):
+        self.install_service()
+        result = self.page.evaluate("""async () => {
+          await testFoundation.loadPortalItem();
+          const before = crimeAnalysisDataFoundation.getSnapshot();
+          const states = [];
+          document.addEventListener('working-set-changed', () => states.push(crimeAnalysisDataFoundation.getSnapshot()));
+          testFoundation.stubIdentity();
+          await testFoundation.signOut();
+          return {before, states, after: crimeAnalysisDataFoundation.getSnapshot()};
+        }""")
+        self.assertEqual(result["states"][0]["status"], "loading")
+        self.assertEqual(result["states"][0]["records"], [])
+        self.assertGreater(result["states"][0]["revision"], result["before"]["revision"])
+        self.assertEqual(result["after"]["source"], "synthetic")
+        self.assertEqual(result["after"]["status"], "ready")
+
+    def test_feature_table_selection_drives_details_and_map_selection_drives_table(self):
+        self.page.wait_for_function(
+            "document.getElementById('working-feature-table').highlightIds != null", timeout=30000)
+        result = self.page.evaluate("""async () => {
+          const table = document.getElementById('working-feature-table');
+          await table.layer.load();
+          const feature = (await table.layer.queryFeatures({where:'1=1', outFields:['*'], num:1})).features[0];
+          const id = feature.getObjectId();
+          table.highlightIds.add(id);
+          await new Promise(resolve => setTimeout(resolve, 300));
+          const details = document.getElementById('selected-features').features || [];
+          table.highlightIds.removeAll();
+          await new Promise(resolve => setTimeout(resolve, 300));
+          feature.layer = table.layer;
+          testFoundation.mockMap({fetchPopupFeatures: async () => (async function* () { yield feature; })()});
+          await testFoundation.selectMapFeatures({detail:{screenPoint:{x:1,y:1},pointerType:'mouse'}});
+          testFoundation.mockMap(null);
+          return {id, detailIds: details.map(f => f.getObjectId()), tableIds: table.highlightIds.toArray(),
+            layerMatches: feature.layer === table.layer, aggregate: feature.isAggregate,
+            activeMatches: feature.layer === testFoundation.activeLayer(),
+            activeTool: document.getElementById('map-sketch').activeTool,
+            status: document.getElementById('feature-status').textContent};
+        }""")
+        self.assertIn(result["id"], result["detailIds"])
+        self.assertIn(result["id"], result["tableIds"], str(result))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

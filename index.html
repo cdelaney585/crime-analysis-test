@@ -81,9 +81,22 @@
               Portal feature item ID
               <calcite-input id="item-id" placeholder="Optional"></calcite-input>
             </calcite-label>
+            <calcite-label>
+              Sublayer index (optional)
+              <calcite-input id="sublayer-index" type="number" min="0" placeholder="0"></calcite-input>
+            </calcite-label>
             <calcite-button id="load-item" kind="neutral" width="full">Load portal layer</calcite-button>
+            <calcite-button id="use-synthetic" kind="neutral" width="full">Use synthetic dataset</calcite-button>
             <calcite-button id="publish-synthetic" kind="brand" width="full">Publish synthetic layer</calcite-button>
             <p id="publish-status" class="help-text" aria-live="polite">A synthetic data layer is shown until a portal item is loaded.</p>
+          </calcite-block>
+          <calcite-block heading="Field mapping" expanded>
+            <p id="mapping-status" class="help-text" aria-live="polite">Synthetic fields are mapped automatically.</p>
+            <div id="field-mapping-list" class="field-mapping-list"></div>
+          </calcite-block>
+          <calcite-block heading="Accessible feature table" expanded>
+            <p id="feature-table-status" class="help-text" aria-live="polite">No filtered records are available.</p>
+            <arcgis-feature-table id="working-feature-table" reference-element="#main-map"></arcgis-feature-table>
           </calcite-block>
         </calcite-panel>
       </calcite-shell-panel>
@@ -115,7 +128,19 @@
           <calcite-block heading="Detected patterns" open>
             <div id="pattern-list"></div>
           </calcite-block>
-          <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print">Export PDF report</calcite-button>
+          <calcite-block heading="Temporal profile" expanded>
+            <p class="help-text">Prototype: built-in synthetic data only. Counts use a fixed UTC offset and do not adjust for daylight saving.</p>
+            <calcite-label>
+              UTC offset in minutes
+              <calcite-input id="temporal-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
+            </calcite-label>
+            <calcite-button id="temporal-run" kind="neutral" width="full" disabled>Run temporal profile</calcite-button>
+            <calcite-button id="temporal-cancel" kind="neutral" width="full" disabled>Cancel temporal job</calcite-button>
+            <p id="temporal-status" class="help-text" aria-live="polite"></p>
+            <p id="temporal-summary" class="help-text"></p>
+            <div id="temporal-grid" class="temporal-grid-container"></div>
+          </calcite-block>
+          <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>
 
