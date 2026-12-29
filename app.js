@@ -1,5 +1,6 @@
 import { appConfig } from "./config.js";
 import { initializeTemporalWorkflow } from "./temporal-workflow.js";
+import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -1278,6 +1279,18 @@ async function initializeApp() {
     summary: $("temporal-summary"),
     grid: $("temporal-grid"),
     timeline: $("temporal-timeline")
+  });
+  initializeConcentrationWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    isSignedIn: () => !!signedInCredential,
+    loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
+    toolUrl: appConfig.concentration8020WebToolUrl,
+    trustedOrigins: appConfig.trustedWebToolOrigins,
+    runButton: $("concentration-run"),
+    cancelButton: $("concentration-cancel"),
+    groupInput: $("concentration-group"),
+    status: $("concentration-status"),
+    results: $("concentration-results")
   });
 
   $("apply-filter").addEventListener("click", () => {

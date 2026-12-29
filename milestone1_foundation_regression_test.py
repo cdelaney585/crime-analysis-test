@@ -1,10 +1,13 @@
 import os
+import json
 import threading
 import unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+from notebooks.concentration_80_20 import concentration_80_20
 
 ROOT = Path(__file__).resolve().parent
 
@@ -208,6 +211,61 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#temporal-timeline tbody tr").count(), 0)
+
+    def test_80_20_patterns_control_runs_against_mocked_service(self):
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        source = source.replace("isSignedIn: () => !!signedInCredential",
+                                "isSignedIn: () => true")
+        source = source.replace(
+            'loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js")',
+            "loadGeoprocessor: async () => window.mockGeoprocessor")
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        config = config.replace('concentration8020WebToolUrl: ""',
+                                'concentration8020WebToolUrl: "https://tools.example.test/task"')
+        config = config.replace("trustedWebToolOrigins: []",
+                                'trustedWebToolOrigins: ["https://tools.example.test"]')
+        self.page.route("**/app.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=source))
+        self.page.route("**/config.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=config))
+        self.page.add_init_script("""(() => {
+          window.mockGeoprocessor = {async submitJob(url, parameters) {
+            window.submittedUrl = url;
+            window.submittedParameters = parameters;
+            return {jobId: 'mock-concentration', jobStatus: 'job-succeeded',
+              async waitForJobCompletion(options) {
+                options.statusCallback?.({jobStatus: 'job-executing'});
+                return this;
+              },
+              async fetchResultData(name) {
+                if (name !== 'concentration_json') throw new Error('Unexpected output requested');
+                return {value: window.mockConcentrationOutput};
+              }};
+          }};
+        })();""")
+        self.page.reload()
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation")
+        snapshot = self.page.evaluate("window.crimeAnalysisDataFoundation.getSnapshot()")
+        result = concentration_80_20(
+            json.dumps([{"district": record.get("district")} for record in snapshot["records"]]),
+            "district"
+        )
+        self.page.evaluate("(result) => { window.mockConcentrationOutput = JSON.stringify(result); }", result)
+        self.page.evaluate("document.getElementById('patterns-action').click()")
+        self.page.locator("#concentration-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('concentration-status').textContent.includes('completed')")
+        submitted = self.page.evaluate("""() => ({
+          url: window.submittedUrl, params: window.submittedParameters,
+          rows: document.querySelectorAll('#concentration-results tbody tr').length,
+          accessible: document.querySelector('#concentration-results table caption')?.textContent
+        })""")
+        self.assertEqual(submitted["url"], "https://tools.example.test/task")
+        self.assertEqual(submitted["params"]["group_attribute"], "district")
+        self.assertTrue(all(set(record) == {"district"} for record in
+                            json.loads(submitted["params"]["records_json"])))
+        self.assertEqual(submitted["rows"], result["group_count"])
+        self.assertIn("Observed", submitted["accessible"])
 
     def test_sdk_geoprocessor_loader_exposes_submit_job(self):
         result = self.page.evaluate("""async () => {

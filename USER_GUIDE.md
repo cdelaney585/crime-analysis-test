@@ -62,6 +62,18 @@ daylight-saving changes. Its daily timeline lists only dates with incidents.
 Applying filters or changing the source clears the result.
 Only timestamps are sent to the configured tool.
 
+The **80/20 group concentration** prototype is also disabled until an authorized
+administrator configures a trusted HTTPS Notebook web tool. It accepts only the
+built-in synthetic dataset and lets you group by district, crime type, or offense
+description. It sends only the selected group values and checks that every returned
+count reconciles with the submitted records before displaying an accessible ranked
+table. The top fifth uses the ceiling of one fifth of observed groups; ties at either
+cutoff are reported without choosing tied groups. The separate 80% summary reports
+the smallest number of highest-count groups reaching at least 80% of grouped records.
+This describes supplied group counts only; it does not infer geography, rates,
+causation, or future outcomes, and does not claim equivalence to a vendor product.
+Changing the working set clears prior results; in-progress stale results are discarded.
+
 ## Export
 
 Select **Export PDF report**. The browser print dialog can save or print the report.

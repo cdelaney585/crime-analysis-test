@@ -5,5 +5,6 @@ export const appConfig = {
   privateByDefault: true,
   organization: "localdeployment",
   temporalProfileWebToolUrl: "",
+  concentration8020WebToolUrl: "",
   trustedWebToolOrigins: []
 };

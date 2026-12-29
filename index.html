@@ -141,6 +141,21 @@
             <div id="temporal-grid" class="temporal-grid-container"></div>
             <div id="temporal-timeline" class="temporal-grid-container"></div>
           </calcite-block>
+          <calcite-block heading="80/20 group concentration" expanded>
+            <p class="help-text">Synthetic-only method: top-fifth size = ceil(observed groups ÷ 5); the 80% target = ceil(grouped records × 0.8). Missing group values are excluded. This counts explicit groups only; it does not infer geography, causation, or future outcomes and is not vendor-equivalent.</p>
+            <calcite-label>
+              Group incidents by
+              <calcite-select id="concentration-group">
+                <calcite-option value="district" label="District" selected></calcite-option>
+                <calcite-option value="crime_type" label="Crime type"></calcite-option>
+                <calcite-option value="offense" label="Offense description"></calcite-option>
+              </calcite-select>
+            </calcite-label>
+            <calcite-button id="concentration-run" kind="neutral" width="full" disabled>Run 80/20 concentration</calcite-button>
+            <calcite-button id="concentration-cancel" kind="neutral" width="full" disabled>Cancel 80/20 job</calcite-button>
+            <p id="concentration-status" class="help-text" aria-live="polite">Configure a trusted HTTPS 80/20 Notebook web tool before running this analysis.</p>
+            <div id="concentration-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>

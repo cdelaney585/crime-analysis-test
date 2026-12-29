@@ -56,3 +56,21 @@ exact HTTPS origin (without a path or trailing slash) to
 `trustedWebToolOrigins`. These values are public configuration, not credentials.
 The app's temporal job prototype accepts the built-in synthetic dataset only.
 It sends timestamps to the configured tool, not the other incident attributes.
+
+## Connecting the 80/20 concentration prototype
+
+After an authorized owner has published and independently verified the tool, set
+`concentration8020WebToolUrl` in `config.js` to its HTTPS GP task URL. Add the
+exact HTTPS origin (without a path or trailing slash) to
+`trustedWebToolOrigins`, which is also used by the temporal tool. These public
+configuration values are not credentials. The Patterns-pane control remains
+disabled when the URL is missing or its origin is not trusted.
+
+The browser accepts only a ready, signed-in, built-in synthetic working set and
+submits only the selected `district`, `crime_type`, or `offense` group values as
+`records_json`, plus `group_attribute`. It does not submit portal records or
+credentials. The required String output is `concentration_json`; the browser
+validates its complete structure and reconciles every group and coverage count
+with the submitted synthetic records before showing a result. The UI explains
+cutoff ties, the top-fifth and 80% methods, and limitations. Local tests do not
+verify that a tool exists, is published, or behaves like any vendor product.

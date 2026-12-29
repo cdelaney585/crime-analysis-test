@@ -353,6 +353,206 @@ class WebToolTests(unittest.TestCase):
         self.assertIn("only the built-in synthetic dataset", self.page.locator("#status").inner_text())
         self.assertEqual(self.page.evaluate("window.submissionCount"), 0)
 
+    def mount_concentration_workflow(self, snapshot, result, signed_in=True, url="https://tools.example.test/task",
+                                     origins=None):
+        self.page.evaluate("""async ({snapshot, result, signedIn, url, origins}) => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <select id="group"><option value="district">District</option></select>
+            <p id="status"></p><div id="results"></div>`;
+          const {initializeConcentrationWorkflow} = await import('/concentration-80-20-workflow.js');
+          window.concentrationSnapshot = snapshot;
+          window.concentrationSubmissions = [];
+          initializeConcentrationWorkflow({
+            getSnapshot: () => window.concentrationSnapshot,
+            isSignedIn: () => signedIn,
+            loadGeoprocessor: async () => ({submitJob: async (taskUrl, parameters) => {
+              window.concentrationSubmissions.push({taskUrl, parameters});
+              return {
+                jobId: 'concentration-test', jobStatus: 'job-succeeded',
+                async waitForJobCompletion(options) {
+                  options.statusCallback?.({jobStatus: 'job-executing'});
+                  return this;
+                },
+                async fetchResultData() { return {value: JSON.stringify(result)}; },
+                async cancelJob() {}
+              };
+            }}),
+            toolUrl: url,
+            trustedOrigins: origins || ['https://tools.example.test'],
+            runButton: document.querySelector('#run'),
+            cancelButton: document.querySelector('#cancel'),
+            groupInput: document.querySelector('#group'),
+            status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""", {"snapshot": snapshot, "result": result, "signedIn": signed_in,
+               "url": url, "origins": origins})
+
+    def test_concentration_workflow_submits_only_group_projection_and_renders_ties(self):
+        records = [{"district": name, "incident_id": f"secret-{index}"}
+                   for index, name in enumerate(["A", "A", "B", "B", "C", "C", "D", "E", "F"])]
+        result = {
+            "group_attribute": "district", "total_records": 9, "missing_count": 0, "valid_count": 9,
+            "group_count": 6, "top_group_count": 2,
+            "groups": [{"group": name, "count": count} for name, count in
+                       [("A", 2), ("B", 2), ("C", 2), ("D", 1), ("E", 1), ("F", 1)]],
+            "cutoff": {"count": 2, "groups_above": 0, "tied_groups": ["A", "B", "C"],
+                       "slots_from_tie": 2, "tie_spans_boundary": True},
+            "top_coverage": {"records": 4, "fraction": 4 / 9},
+            "cutoff_coverage_range": {"lower_records": 0, "lower_fraction": 0,
+                                      "upper_records": 6, "upper_fraction": 6 / 9},
+            "eighty_percent": {
+                "target_records": 8, "minimum_group_count": 5, "group_fraction": 5 / 6,
+                "covered_records": 8, "covered_fraction": 8 / 9,
+                "cutoff": {"count": 1, "groups_above": 3, "tied_groups": ["D", "E", "F"],
+                           "slots_from_tie": 2, "tie_spans_boundary": True}
+            }
+        }
+        self.mount_concentration_workflow({
+            "revision": 7, "status": "ready", "source": "synthetic",
+            "sourceLabel": "Synthetic dataset", "incomplete": False, "records": records
+        }, result)
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        submission = self.page.evaluate("window.concentrationSubmissions[0]")
+        self.assertEqual(submission["taskUrl"], "https://tools.example.test/task")
+        self.assertEqual(submission["parameters"]["group_attribute"], "district")
+        self.assertEqual(json.loads(submission["parameters"]["records_json"]),
+                         [{"district": name} for name in ["A", "A", "B", "B", "C", "C", "D", "E", "F"]])
+        self.assertNotIn("secret", submission["parameters"]["records_json"])
+        self.assertIn("Tie ambiguity", self.page.locator("#results").inner_text())
+        self.assertIn("no tied group is selected", self.page.locator("#results").inner_text())
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 6)
+        self.page.locator("#group").select_option("district")
+        self.page.locator("#group").evaluate(
+            "element => { element.value = 'offense'; element.dispatchEvent(new Event('change')); }")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+    def test_concentration_workflow_rejects_unreconciled_result(self):
+        records = [{"district": "A"}, {"district": "B"}]
+        invalid = {
+            "group_attribute": "district", "total_records": 2, "missing_count": 0, "valid_count": 2,
+            "group_count": 2, "top_group_count": 1,
+            "groups": [{"group": "A", "count": 2}, {"group": "B", "count": 1}],
+            "cutoff": None, "top_coverage": None, "cutoff_coverage_range": None, "eighty_percent": None
+        }
+        self.mount_concentration_workflow({
+            "revision": 1, "status": "ready", "source": "synthetic", "sourceLabel": "Synthetic",
+            "incomplete": False, "records": records
+        }, invalid)
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('failed')")
+        self.assertIn("does not reconcile", self.page.locator("#status").inner_text())
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+    def test_concentration_workflow_rejects_loading_portal_and_signed_out_snapshots(self):
+        for snapshot, signed_in, expected in [
+            ({"revision": 1, "status": "loading", "source": "synthetic", "records": []},
+             True, "No complete applied working set"),
+            ({"revision": 1, "status": "ready", "source": "portal", "records": [{"district": "A"}]},
+             True, "portal records are not sent"),
+            ({"revision": 1, "status": "ready", "source": "synthetic", "records": [{"district": "A"}]},
+             False, "Sign in before running")
+        ]:
+            self.mount_concentration_workflow(snapshot, {}, signed_in=signed_in)
+            self.page.locator("#run").click()
+            self.assertIn(expected, self.page.locator("#status").inner_text())
+            self.assertEqual(self.page.evaluate("window.concentrationSubmissions"), [])
+
+    def test_concentration_workflow_cancel_and_stale_result_invalidation(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <select id="group"><option value="district">District</option></select>
+            <p id="status"></p><div id="results"></div>`;
+          const {initializeConcentrationWorkflow} = await import('/concentration-80-20-workflow.js');
+          window.concentrationSnapshot = {revision: 1, status: 'ready', source: 'synthetic',
+            sourceLabel: 'Synthetic', records: [{district: 'A'}]};
+          window.concentrationJobReady = false;
+          window.concentrationCancelled = 0;
+          const result = {group_attribute: 'district', total_records: 1, missing_count: 0, valid_count: 1,
+            group_count: 1, top_group_count: 1, groups: [{group: 'A', count: 1}],
+            cutoff: {count: 1, groups_above: 0, tied_groups: ['A'], slots_from_tie: 1, tie_spans_boundary: false},
+            top_coverage: {records: 1, fraction: 1},
+            cutoff_coverage_range: {lower_records: 0, lower_fraction: 0, upper_records: 1, upper_fraction: 1},
+            eighty_percent: {target_records: 1, minimum_group_count: 1, group_fraction: 1,
+              covered_records: 1, covered_fraction: 1,
+              cutoff: {count: 1, groups_above: 0, tied_groups: ['A'], slots_from_tie: 1, tie_spans_boundary: false}}};
+          initializeConcentrationWorkflow({
+            getSnapshot: () => window.concentrationSnapshot, isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => ({
+              jobId: 'held-job', jobStatus: 'job-executing',
+              async waitForJobCompletion() {
+                window.concentrationJobReady = true;
+                await new Promise(resolve => {window.releaseConcentrationJob = resolve;});
+                return this;
+              },
+              async fetchResultData() { return {value: JSON.stringify(result)}; },
+              async cancelJob() { window.concentrationCancelled++; }
+            })}),
+            toolUrl: 'https://tools.example.test/task', trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            groupInput: document.querySelector('#group'), status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("window.concentrationJobReady")
+        self.page.locator("#cancel").click()
+        self.page.wait_for_function("window.concentrationCancelled === 1")
+        self.page.evaluate("window.releaseConcentrationJob()")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('cancelled')")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+    def test_concentration_workflow_discards_stale_results_and_disables_untrusted_configuration(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <select id="group"><option value="district">District</option></select>
+            <p id="status"></p><div id="results"></div>`;
+          const {initializeConcentrationWorkflow} = await import('/concentration-80-20-workflow.js');
+          window.concentrationSnapshot = {revision: 1, status: 'ready', source: 'synthetic',
+            sourceLabel: 'Synthetic', records: [{district: 'A'}]};
+          window.releaseConcentrationJob = null;
+          const result = {group_attribute: 'district', total_records: 1, missing_count: 0, valid_count: 1,
+            group_count: 1, top_group_count: 1, groups: [{group: 'A', count: 1}],
+            cutoff: {count: 1, groups_above: 0, tied_groups: ['A'], slots_from_tie: 1, tie_spans_boundary: false},
+            top_coverage: {records: 1, fraction: 1},
+            cutoff_coverage_range: {lower_records: 0, lower_fraction: 0, upper_records: 1, upper_fraction: 1},
+            eighty_percent: {target_records: 1, minimum_group_count: 1, group_fraction: 1,
+              covered_records: 1, covered_fraction: 1,
+              cutoff: {count: 1, groups_above: 0, tied_groups: ['A'], slots_from_tie: 1, tie_spans_boundary: false}}};
+          initializeConcentrationWorkflow({
+            getSnapshot: () => window.concentrationSnapshot, isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => ({
+              jobStatus: 'job-succeeded',
+              async waitForJobCompletion() {
+                await new Promise(resolve => {window.releaseConcentrationJob = resolve;});
+                return this;
+              },
+              async fetchResultData() { return {value: JSON.stringify(result)}; }
+            })}),
+            toolUrl: 'https://tools.example.test/task', trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            groupInput: document.querySelector('#group'), status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("typeof window.releaseConcentrationJob === 'function'")
+        self.page.evaluate("""() => {
+          window.concentrationSnapshot.revision++;
+          document.dispatchEvent(new CustomEvent('working-set-changed'));
+          window.releaseConcentrationJob();
+        }""")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('discarded')")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+        self.mount_concentration_workflow(
+            {"revision": 1, "status": "ready", "source": "synthetic", "records": [{"district": "A"}]},
+            {}, url="https://untrusted.example.test/task"
+        )
+        self.assertTrue(self.page.locator("#run").is_disabled())
+        self.assertIn("not in the configured trusted origins", self.page.locator("#status").inner_text())
+
 
 if __name__ == "__main__":
     unittest.main()

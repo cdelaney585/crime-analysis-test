@@ -39,8 +39,10 @@ jobs:
           test -f web-tool.js
           test -f temporal-profile.js
           test -f temporal-workflow.js
+          test -f concentration-80-20.js
+          test -f concentration-80-20-workflow.js
           mkdir site
-          cp index.html styles.css app.js config.js web-tool.js temporal-profile.js temporal-workflow.js site/
+          cp index.html styles.css app.js config.js web-tool.js temporal-profile.js temporal-workflow.js concentration-80-20.js concentration-80-20-workflow.js site/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

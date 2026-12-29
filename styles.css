@@ -208,6 +208,28 @@ calcite-panel {
   overflow-x: auto;
 }
 
+.concentration-results {
+  overflow-x: auto;
+}
+
+.concentration-results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.concentration-results-table th,
+.concentration-results-table td {
+  border: 1px solid var(--calcite-color-border-1);
+  padding: 0.35rem;
+  text-align: left;
+}
+
+.concentration-results-table caption {
+  padding-block: 0.5rem;
+  text-align: left;
+}
+
 .temporal-grid {
   border-collapse: collapse;
   font-size: 0.75rem;
