@@ -57,6 +57,10 @@ For another deployment, set `temporalProfileWebToolUrl` to its verified HTTPS GP
 task URL and add its exact HTTPS origin to `trustedWebToolOrigins`. Do not put
 credentials in either value. See `notebooks/README.md` for the tool contract and
 publication steps. A configured URL alone does not verify access or results.
+The current analysis notebooks do not create portal items. A separate
+Notebook-created output probe is disabled after an unverified-HTTPS warning;
+verify supported TLS, ownership, and sharing before adding Notebook portal
+writes. See `notebooks/README.md`.
 
 The configured 80/20 group concentration tool is also owner-private. A
 synthetic known-result job, including a cutoff tie and missing value, was

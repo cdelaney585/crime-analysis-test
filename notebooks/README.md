@@ -46,6 +46,19 @@ These local tests do not establish that a web tool is published, that its
 parameters are configured correctly, or that its execution and outputs have the
 intended ArcGIS identity and sharing.
 
+## Notebook-created portal outputs
+
+A separate same-account identity probe logged the expected user, but its
+attempt to create a synthetic portal item failed and emitted an
+`InsecureRequestWarning`. The installed Python API's hosted-notebook `home`
+initialization also sets certificate verification off; the deployed runtime's
+exact transport configuration has not been independently established. The
+probe is disabled. Do not rely on Notebook-created portal outputs until the
+organization verifies a supported TLS configuration, output ownership, and
+effective sharing, including a different caller. See
+[Esri bug BUG-000187012](https://support.esri.com/en-us/bug/arcgis-api-for-python-intermittently-generates-the-inse-bug-000187012);
+suppressing the warning would not resolve the underlying question.
+
 The asynchronous web-tool client also has browser tests in
 `tests/test_web_tool.py`; these require Python Playwright and an available
 Chromium browser.
