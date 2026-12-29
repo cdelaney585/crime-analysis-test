@@ -27,6 +27,11 @@ class TemporalProfileTests(unittest.TestCase):
         self.assertEqual(counts[1]["count"], 1)
         self.assertEqual((counts[-1]["weekday"], counts[-1]["count"]), ("Sunday", 1))
         self.assertEqual(sum(b["count"] for b in counts), 5)
+        self.assertEqual(result["daily_counts"], [
+            {"date": "2024-01-01", "count": 3},
+            {"date": "2024-01-07", "count": 1},
+            {"date": "2024-01-08", "count": 1},
+        ])
         self.assertEqual(result["summary"], {
             "total_records": 5, "valid_records": 5, "missing_timestamps": 0,
             "invalid_records": 0, "peak_count": 3,
@@ -41,6 +46,7 @@ class TemporalProfileTests(unittest.TestCase):
         ]
         result = temporal_profile(json.dumps(records), -60)
         self.assertEqual(result["counts"][167]["count"], 3)
+        self.assertEqual(result["daily_counts"], [{"date": "2023-12-31", "count": 3}])
         self.assertEqual(result["summary"]["peak_bins"],
                          [{"weekday": "Sunday", "weekday_index": 6, "hour": 23}])
         self.assertEqual(temporal_profile(json.dumps(records), 330)["counts"][6]["count"], 3)
@@ -50,6 +56,7 @@ class TemporalProfileTests(unittest.TestCase):
         self.assertEqual(empty["summary"]["peak_bins"], [])
         self.assertEqual(empty["summary"]["peak_count"], 0)
         self.assertEqual(sum(b["count"] for b in empty["counts"]), 0)
+        self.assertEqual(empty["daily_counts"], [])
         records = [
             {}, {"timestamp": None}, {"timestamp": ""}, {"timestamp": " \t"},
             None, 7, {"timestamp": 0}, {"timestamp": False},

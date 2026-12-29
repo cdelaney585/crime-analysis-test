@@ -39,6 +39,7 @@ def temporal_profile(incidents_json, timezone_offset_minutes=0):
 
     local_zone = timezone(timedelta(minutes=timezone_offset_minutes))
     counts = [[0] * 24 for _ in range(7)]
+    daily_counts = {}
     missing = invalid = valid = 0
     for record in records:
         if not isinstance(record, dict):
@@ -63,6 +64,8 @@ def temporal_profile(incidents_json, timezone_offset_minutes=0):
             invalid += 1
             continue
         counts[local.weekday()][local.hour] += 1
+        day = local.date().isoformat()
+        daily_counts[day] = daily_counts.get(day, 0) + 1
         valid += 1
 
     bins = [
@@ -86,6 +89,10 @@ def temporal_profile(incidents_json, timezone_offset_minutes=0):
             ],
         },
         "counts": bins,
+        "daily_counts": [
+            {"date": day, "count": daily_counts[day]}
+            for day in sorted(daily_counts)
+        ],
     }
 
 

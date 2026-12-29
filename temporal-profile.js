@@ -55,5 +55,26 @@ export function parseTemporalProfile(value, expectedTotal, expectedOffset) {
   if (total !== summary.valid_records) {
     throw new Error("The temporal web tool returned hourly counts that do not match its summary.");
   }
+  if (!Array.isArray(result.daily_counts) || result.daily_counts.length > expectedTotal) {
+    throw new Error("The temporal web tool returned an invalid daily timeline.");
+  }
+  let dailyTotal = 0;
+  let previousDate = "";
+  result.daily_counts.forEach((bin) => {
+    const date = bin?.date;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        date < "0001-01-01" || date <= previousDate || !whole(bin.count) || bin.count === 0) {
+      throw new Error("The temporal web tool returned an invalid daily timeline.");
+    }
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      throw new Error("The temporal web tool returned an invalid daily timeline.");
+    }
+    previousDate = date;
+    dailyTotal += bin.count;
+  });
+  if (dailyTotal !== summary.valid_records) {
+    throw new Error("The temporal web tool returned daily counts that do not match its summary.");
+  }
   return result;
 }

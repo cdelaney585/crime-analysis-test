@@ -58,7 +58,8 @@ The **Temporal profile** is an unpublished-tool prototype for the built-in synth
 dataset only. When an administrator has configured a verified web tool, sign in,
 enter a fixed UTC offset in minutes, and select **Run temporal profile**. Its
 weekday/hour table uses that offset for every incident; it does not account for
-daylight-saving changes. Applying filters or changing the source clears the result.
+daylight-saving changes. Its daily timeline lists only dates with incidents.
+Applying filters or changing the source clears the result.
 Only timestamps are sent to the configured tool.
 
 ## Export

@@ -180,11 +180,16 @@ class FoundationRegressionTests(unittest.TestCase):
             const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
             const counts = days.flatMap((weekday, weekday_index) =>
               Array.from({length: 24}, (_, hour) => ({weekday, weekday_index, hour, count: 0})));
+            const daily = new Map();
             records.forEach(({timestamp}) => {
               const date = new Date(timestamp);
               counts[((date.getUTCDay() + 6) % 7) * 24 + date.getUTCHours()].count++;
+              const day = date.toISOString().slice(0, 10);
+              daily.set(day, (daily.get(day) || 0) + 1);
             });
-            const profile = {counts, timezone_offset_minutes: 0, summary: {
+            const daily_counts = [...daily].sort(([a], [b]) => a.localeCompare(b))
+              .map(([date, count]) => ({date, count}));
+            const profile = {counts, daily_counts, timezone_offset_minutes: 0, summary: {
               total_records: records.length, valid_records: records.length,
               missing_timestamps: 0, invalid_records: 0}};
             return {jobId: 'mock', jobStatus: 'job-succeeded',
@@ -199,8 +204,10 @@ class FoundationRegressionTests(unittest.TestCase):
             "document.getElementById('temporal-status').textContent.includes('completed')")
         self.assertEqual(self.page.evaluate("window.submittedUrl"), "https://tools.example.test/task")
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 168)
+        self.assertGreater(self.page.locator("#temporal-timeline tbody tr").count(), 0)
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 0)
+        self.assertEqual(self.page.locator("#temporal-timeline tbody tr").count(), 0)
 
     def test_sdk_geoprocessor_loader_exposes_submit_job(self):
         result = self.page.evaluate("""async () => {

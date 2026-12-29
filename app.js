@@ -1276,7 +1276,8 @@ async function initializeApp() {
     offsetInput: $("temporal-offset"),
     status: $("temporal-status"),
     summary: $("temporal-summary"),
-    grid: $("temporal-grid")
+    grid: $("temporal-grid"),
+    timeline: $("temporal-timeline")
   });
 
   $("apply-filter").addEventListener("click", () => {

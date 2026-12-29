@@ -40,9 +40,38 @@ function renderGrid(container, profile) {
   container.replaceChildren(table);
 }
 
+function renderTimeline(container, profile) {
+  if (!profile.daily_counts.length) {
+    container.textContent = "No valid timestamps in the applied working set.";
+    return;
+  }
+  const table = document.createElement("table");
+  table.className = "temporal-grid";
+  const caption = document.createElement("caption");
+  caption.textContent = "Incidents by date, using the fixed UTC offset; dates without incidents are omitted";
+  table.append(caption);
+  const header = table.createTHead().insertRow();
+  for (const label of ["Date", "Incidents"]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const bin of profile.daily_counts) {
+    const row = body.insertRow();
+    const date = document.createElement("th");
+    date.scope = "row";
+    date.textContent = bin.date;
+    row.append(date);
+    row.insertCell().textContent = String(bin.count);
+  }
+  container.replaceChildren(table);
+}
+
 export function initializeTemporalWorkflow({
   getSnapshot, isSignedIn, loadGeoprocessor, toolUrl, trustedOrigins,
-  runButton, cancelButton, offsetInput, status, summary, grid
+  runButton, cancelButton, offsetInput, status, summary, grid, timeline
 }) {
   let activeRun = null;
   let configurationError = "";
@@ -61,6 +90,7 @@ export function initializeTemporalWorkflow({
   const clearResult = () => {
     summary.textContent = "";
     grid.replaceChildren();
+    timeline.replaceChildren();
   };
   const invalidate = () => {
     clearResult();
@@ -141,6 +171,7 @@ export function initializeTemporalWorkflow({
         result.outputs.profile_json, snapshot.records.length, parameters.timezone_offset_minutes
       );
       renderGrid(grid, profile);
+      renderTimeline(timeline, profile);
       summary.textContent = `${profile.summary.valid_records.toLocaleString()} valid; ` +
         `${profile.summary.missing_timestamps.toLocaleString()} missing and ` +
         `${profile.summary.invalid_records.toLocaleString()} invalid. ` +

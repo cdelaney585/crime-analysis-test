@@ -18,7 +18,7 @@ synthetic fixtures before sharing it with authorized users. Do not copy
 credentials or sensitive records into notebooks or their parameters.
 
 The temporal profile uses a fixed UTC offset and does not apply daylight-saving
-rules. The statistical tool documents its quantile and variance definitions
+rules. Its daily timeline omits dates without incidents. The statistical tool documents its quantile and variance definitions
 and reports invalid or unrepresentable values. The near-repeat prototype uses
 explicitly projected coordinates and a conditional permutation test; its
 notebook documents pair counting, limits, and interpretation. These tools do

@@ -156,7 +156,7 @@ class WebToolTests(unittest.TestCase):
           const counts = days.flatMap((weekday, weekday_index) =>
             Array.from({length: 24}, (_, hour) => ({weekday, weekday_index, hour, count: 0})));
           counts[0].count = 1;
-          const profile = {timezone_offset_minutes: 0, counts, summary: {
+          const profile = {timezone_offset_minutes: 0, counts, daily_counts: [{date: '2024-01-01', count: 1}], summary: {
             total_records: 2, valid_records: 1, missing_timestamps: 1, invalid_records: 0
           }};
           const valid = api.parseTemporalProfile(JSON.stringify(profile), 2, 0).counts.length;
@@ -165,7 +165,11 @@ class WebToolTests(unittest.TestCase):
             p => p.counts.pop(),
             p => {p.counts[0].count = 3;},
             p => {p.counts[0].weekday = 'Sunday';},
-            p => {p.timezone_offset_minutes = 60;}
+            p => {p.timezone_offset_minutes = 60;},
+            p => {p.daily_counts[0].date = '2024-02-30';},
+            p => {p.daily_counts[0].count = 2;},
+            p => {p.daily_counts.push({...p.daily_counts[0]});},
+            p => {delete p.daily_counts;}
           ]) {
             const copy = JSON.parse(JSON.stringify(profile));
             mutate(copy);
@@ -175,19 +179,31 @@ class WebToolTests(unittest.TestCase):
           return {valid, errors};
         }""")
         self.assertEqual(result["valid"], 168)
-        self.assertEqual(len(result["errors"]), 4)
+        self.assertEqual(len(result["errors"]), 8)
+
+    def test_temporal_result_accepts_empty_daily_timeline(self):
+        result = self.page.evaluate("""async () => {
+          const api = await import('/temporal-profile.js');
+          const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+          const counts = days.flatMap((weekday, weekday_index) =>
+            Array.from({length: 24}, (_, hour) => ({weekday, weekday_index, hour, count: 0})));
+          return api.parseTemporalProfile(JSON.stringify({timezone_offset_minutes: 0, counts,
+            daily_counts: [], summary: {total_records: 0, valid_records: 0,
+              missing_timestamps: 0, invalid_records: 0}}), 0, 0).daily_counts;
+        }""")
+        self.assertEqual(result, [])
 
     def test_temporal_workflow_runs_and_discards_stale_results(self):
         self.page.evaluate("""async () => {
           document.body.innerHTML = `
             <button id="run">Run</button><button id="cancel">Cancel</button>
-            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div>`;
+            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
           const {initializeTemporalWorkflow} = await import('/temporal-workflow.js');
           const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
           const counts = days.flatMap((weekday, weekday_index) =>
             Array.from({length: 24}, (_, hour) => ({weekday, weekday_index, hour, count: 0})));
           counts[0].count = 1;
-          const profile = {timezone_offset_minutes: 0, counts, summary: {
+          const profile = {timezone_offset_minutes: 0, counts, daily_counts: [{date: '2024-01-01', count: 1}], summary: {
             total_records: 1, valid_records: 1, missing_timestamps: 0, invalid_records: 0
           }};
           window.testSnapshot = {revision: 1, status: 'ready', source: 'synthetic', sourceLabel: 'synthetic', records: [
@@ -212,12 +228,14 @@ class WebToolTests(unittest.TestCase):
             trustedOrigins: ['https://tools.example.test'],
             runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
             offsetInput: document.querySelector('#offset'), status: document.querySelector('#status'),
-            summary: document.querySelector('#summary'), grid: document.querySelector('#grid')
+            summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
+            timeline: document.querySelector('#timeline')
           });
         }""")
         self.page.locator("#run").click()
         self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
         self.assertEqual(self.page.locator("#grid tbody td").count(), 168)
+        self.assertIn("2024-01-01", self.page.locator("#timeline").inner_text())
         self.assertIn("1 valid", self.page.locator("#summary").inner_text())
 
         self.page.evaluate("window.holdJob = true; window.jobReady = false;")
@@ -230,11 +248,12 @@ class WebToolTests(unittest.TestCase):
         }""")
         self.page.wait_for_function("document.querySelector('#status').textContent.includes('discarded')")
         self.assertEqual(self.page.locator("#grid tbody td").count(), 0)
+        self.assertEqual(self.page.locator("#timeline tbody tr").count(), 0)
 
     def test_temporal_workflow_refuses_an_unready_snapshot(self):
         result = self.page.evaluate("""async () => {
           document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
-            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div>`;
+            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
           const {initializeTemporalWorkflow} = await import('/temporal-workflow.js');
           let submissions = 0;
           initializeTemporalWorkflow({
@@ -245,7 +264,8 @@ class WebToolTests(unittest.TestCase):
             trustedOrigins: ['https://tools.example.test'],
             runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
             offsetInput: document.querySelector('#offset'), status: document.querySelector('#status'),
-            summary: document.querySelector('#summary'), grid: document.querySelector('#grid')
+            summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
+            timeline: document.querySelector('#timeline')
           });
           document.querySelector('#run').click();
           return {submissions, status: document.querySelector('#status').textContent};
@@ -256,7 +276,7 @@ class WebToolTests(unittest.TestCase):
     def test_temporal_workflow_disables_untrusted_configuration(self):
         result = self.page.evaluate("""async () => {
           document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
-            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div>`;
+            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
           const {initializeTemporalWorkflow} = await import('/temporal-workflow.js');
           initializeTemporalWorkflow({
             getSnapshot: () => null, isSignedIn: () => true,
@@ -265,7 +285,8 @@ class WebToolTests(unittest.TestCase):
             trustedOrigins: ['https://tools.example.test'],
             runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
             offsetInput: document.querySelector('#offset'), status: document.querySelector('#status'),
-            summary: document.querySelector('#summary'), grid: document.querySelector('#grid')
+            summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
+            timeline: document.querySelector('#timeline')
           });
           return {disabled: document.querySelector('#run').disabled,
             status: document.querySelector('#status').textContent};
@@ -277,7 +298,7 @@ class WebToolTests(unittest.TestCase):
         self.page.evaluate("""async () => {
           document.body.innerHTML = `
             <button id="run">Run</button><button id="cancel">Cancel</button>
-            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div>`;
+            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
           const {initializeTemporalWorkflow} = await import('/temporal-workflow.js');
           window.testSnapshot = {revision: 1, status: 'ready', source: 'synthetic', sourceLabel: 'synthetic', records: [
             {incident_date: '2024-01-01T00:00:00Z'}
@@ -295,7 +316,8 @@ class WebToolTests(unittest.TestCase):
             trustedOrigins: ['https://tools.example.test'],
             runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
             offsetInput: document.querySelector('#offset'), status: document.querySelector('#status'),
-            summary: document.querySelector('#summary'), grid: document.querySelector('#grid')
+            summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
+            timeline: document.querySelector('#timeline')
           });
         }""")
         self.page.locator("#run").click()
@@ -312,7 +334,7 @@ class WebToolTests(unittest.TestCase):
         self.page.evaluate("""async () => {
           document.body.innerHTML = `
             <button id="run">Run</button><button id="cancel">Cancel</button>
-            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div>`;
+            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
           const {initializeTemporalWorkflow} = await import('/temporal-workflow.js');
           window.submissionCount = 0;
           initializeTemporalWorkflow({
@@ -323,7 +345,8 @@ class WebToolTests(unittest.TestCase):
             trustedOrigins: ['https://tools.example.test'],
             runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
             offsetInput: document.querySelector('#offset'), status: document.querySelector('#status'),
-            summary: document.querySelector('#summary'), grid: document.querySelector('#grid')
+            summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
+            timeline: document.querySelector('#timeline')
           });
         }""")
         self.page.locator("#run").click()
