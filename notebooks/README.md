@@ -50,10 +50,11 @@ intended ArcGIS identity and sharing.
 
 A separate same-account identity probe logged the expected user, but its
 attempt to create a synthetic portal item failed and emitted an
-`InsecureRequestWarning`. The installed Python API's hosted-notebook `home`
-initialization also sets certificate verification off; the deployed runtime's
-exact transport configuration has not been independently established. The
-probe is disabled. Do not rely on Notebook-created portal outputs until the
+`InsecureRequestWarning`. A read-only check in the hosted Notebook reported
+ArcGIS API for Python 2.4.4 and confirmed that its hosted-notebook `home`
+initialization source includes `self._verify_cert = False`. The effective
+transport configuration for each request has not been independently verified.
+The probe is disabled. Do not rely on Notebook-created portal outputs until the
 organization verifies a supported TLS configuration, output ownership, and
 effective sharing, including a different caller. See
 [Esri bug BUG-000187012](https://support.esri.com/en-us/bug/arcgis-api-for-python-intermittently-generates-the-inse-bug-000187012);
