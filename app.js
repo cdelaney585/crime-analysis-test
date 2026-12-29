@@ -18,8 +18,6 @@ let SimpleRenderer;
 let ClassBreaksRenderer;
 let identityManager;
 let OAuthInfo;
-let Portal;
-let port;
 let syntheticRecords = [];
 let graphicsLayer;
 let activeFeatureLayer;
@@ -116,8 +114,7 @@ async function initializeArcGIS() {
     "@arcgis/core/renderers/SimpleRenderer.js",
     "@arcgis/core/renderers/ClassBreaksRenderer.js",
     "@arcgis/core/identity/IdentityManager.js",
-    "@arcgis/core/identity/OAuthInfo.js",
-    "@arcgis/core/portal/Portal.js"
+    "@arcgis/core/identity/OAuthInfo.js"
   ]);
   [
     Graphic,
@@ -130,8 +127,7 @@ async function initializeArcGIS() {
     SimpleRenderer,
     ClassBreaksRenderer,
     identityManager,
-    OAuthInfo,
-    Portal
+    OAuthInfo
   ] = modules;
 
   mapElement = $("main-map");
@@ -157,9 +153,6 @@ async function initializeArcGIS() {
     });
     identityManager.registerOAuthInfos([oauthInfo]);
   }
-
-  port = new Portal({ url: appConfig.portalUrl });
-  port.load().catch(() => showAlert("Could not verify the configured ArcGIS organization.", "warning"));
 
   checkSignIn();
 }
@@ -189,16 +182,11 @@ async function handleSignIn() {
 }
 
 async function handleSignedIn() {
-  await port.load();
   const credential = signedInCredential;
   if (!credential) return;
-  const info = credential.userId ? await port.getUser(credential.userId) : null;
   $("signin-button").hidden = true;
   $("signout-button").hidden = false;
   $("user-status").textContent = credential.userId ? `Signed in: ${credential.userId}` : "Signed in";
-  port.credential = credential;
-  port.authMode = "immediate";
-  if (info?.username) $("user-status").textContent = `Signed in: ${info.username}`;
 }
 
 async function portalSignOut() {
