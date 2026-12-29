@@ -216,6 +216,23 @@ class FoundationRegressionTests(unittest.TestCase):
         }""")
         self.assertEqual(result, "function")
 
+    def test_mobile_rails_are_keyboard_operable_and_theme_switches(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.wait_for_function(
+            "document.getElementById('primary-shell').displayMode === 'overlay'")
+        self.page.evaluate("document.getElementById('patterns-action').setFocus()")
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_function("!document.getElementById('patterns-pane').hidden")
+        self.assertTrue(self.page.evaluate("document.getElementById('primary-shell').collapsed"))
+        self.page.evaluate("document.getElementById('filters-action').setFocus()")
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_function("!document.getElementById('filters-pane').hidden")
+        self.assertTrue(self.page.evaluate("document.getElementById('secondary-shell').collapsed"))
+        before = self.page.evaluate("document.documentElement.classList.contains('calcite-mode-dark')")
+        self.page.evaluate("document.getElementById('theme-button').click()")
+        after = self.page.evaluate("document.documentElement.classList.contains('calcite-mode-dark')")
+        self.assertNotEqual(before, after)
+
     def test_synthetic_publishing_checks_results_and_private_item_access(self):
         for scenario in ("success", "partial", "shared", "count", "definition", "http", "untrusted", "wrong-service"):
             with self.subTest(scenario=scenario):
