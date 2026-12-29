@@ -50,6 +50,9 @@ home, zoom, and sketch tools. Sketch graphics are temporary and are not publishe
 or used as feature edits. Verify these controls and feature selection when upgrading
 the SDK.
 
+Calcite shell panels and action bars provide the left and right rails. At widths
+of 1,100 pixels or less, panes overlay the map and only one can be open at a time.
+
 ## Hosted output publishing
 
 The app publishes a private hosted feature service under the signed-in user.

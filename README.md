@@ -6,6 +6,7 @@ or emergency-response system.
 
 ## Features
 
+- Left and right rails with collapsible workflow and contextual panes
 - 14-day default incident filter with crime, text, and custom date filters
 - Point, heat map, and cluster views with incident counts
 - Selected-feature details, basemap gallery, layer list, and temporary sketch tools

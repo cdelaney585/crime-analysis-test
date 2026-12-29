@@ -23,8 +23,60 @@ let activeFeatureLayer;
 let sketchLayer;
 let selectionRequest = 0;
 let signedInCredential = null;
+const narrowScreen = window.matchMedia("(max-width: 1100px)");
+const compactHeader = window.matchMedia("(max-width: 420px)");
 
 const $ = (id) => document.getElementById(id);
+
+function setPane(shell, paneId, focus = false) {
+  const actions = shell.querySelectorAll("calcite-action[data-pane]");
+  const current = Array.from(actions).find((action) => action.active);
+  if (paneId && narrowScreen.matches) {
+    const other = shell.id === "primary-shell" ? $("secondary-shell") : $("primary-shell");
+    setPane(other, null);
+  }
+  shell.querySelectorAll(":scope > calcite-panel").forEach((pane) => {
+    pane.hidden = pane.id !== paneId;
+  });
+  actions.forEach((action) => {
+    const active = action.dataset.pane === paneId;
+    action.active = active;
+    action.aria = { expanded: active, controlsElements: [$(action.dataset.pane)] };
+  });
+  shell.collapsed = !paneId;
+  if (focus) {
+    if (paneId) $(paneId).querySelector(".close-pane").setFocus();
+    else if (current) current.setFocus();
+  }
+}
+
+function initializePanes() {
+  const shells = [$("primary-shell"), $("secondary-shell")];
+  shells.forEach((shell) => {
+    shell.querySelectorAll("calcite-action[data-pane]").forEach((action) => {
+      action.addEventListener("click", () => {
+        setPane(shell, action.active ? null : action.dataset.pane, true);
+      });
+    });
+    shell.querySelectorAll(".close-pane").forEach((action) => {
+      action.addEventListener("click", () => setPane(shell, null, true));
+    });
+  });
+  const updateLayout = () => {
+    shells.forEach((shell) => { shell.displayMode = narrowScreen.matches ? "overlay" : "dock"; });
+    $("app-logo").heading = compactHeader.matches ? "Crime Analysis" : "Crime Analysis Workbench";
+    $("app-logo").description = compactHeader.matches ? "" : "Synthetic crime analysis prototype";
+    if (narrowScreen.matches && !shells[0].collapsed && !shells[1].collapsed) {
+      const focused = shells[0].contains(document.activeElement);
+      setPane(shells[0], null, focused);
+    }
+  };
+  updateLayout();
+  narrowScreen.addEventListener("change", updateLayout);
+  compactHeader.addEventListener("change", updateLayout);
+  setPane(shells[0], narrowScreen.matches ? null : "filters-pane");
+  setPane(shells[1], null);
+}
 
 function showAlert(message, kind = "info") {
   $("app-alert").kind = kind;
@@ -374,6 +426,7 @@ async function selectMapFeatures(event) {
     $("selected-features").features = features;
     $("selected-features").open = features.length > 0;
     $("feature-status").textContent = features.length ? "" : "No features selected. Select an incident or cluster on the map.";
+    if (features.length) setPane($("secondary-shell"), "features-pane");
   } catch (error) {
     if (request !== selectionRequest) return;
     console.error("Could not retrieve map feature details.", error);
@@ -634,7 +687,9 @@ function exportPdfReport() {
   const start = $("start-date").value;
   const end = $("end-date").value;
   const count = $("incident-count").textContent;
-  const patternText = $("pattern-list").innerText || "No patterns detected.";
+  const patternText = Array.from($("pattern-list").children, (card) =>
+    `${card.querySelector("strong").textContent}: ${card.lastChild.textContent}`
+  ).join("\n") || "No patterns detected.";
   const reportWindow = window.open("", "_blank");
   if (!reportWindow) {
     showAlert("Allow popups to export a PDF report.", "warning");
@@ -653,6 +708,7 @@ function exportPdfReport() {
 
 async function initializeApp() {
   applySavedTheme();
+  initializePanes();
   $("app-alert").open = false;
   $("help-modal").open = false;
   $("app-alert").removeAttribute("open");

@@ -80,6 +80,13 @@ calcite-shell-panel {
   display: block;
 }
 
+calcite-action-bar calcite-action[active] {
+  --calcite-action-background-color-press: var(--calcite-color-foreground-2);
+  --calcite-action-indicator-color: var(--calcite-color-brand);
+  outline: 2px solid var(--calcite-color-brand);
+  outline-offset: -2px;
+}
+
 calcite-shell-panel[hidden],
 .header-actions [hidden],
 [hidden] {
@@ -173,7 +180,7 @@ calcite-panel {
 
 @media (max-width: 900px) {
   calcite-shell-panel {
-    --calcite-shell-panel-width: 18rem;
+    --calcite-shell-panel-width: min(18rem, calc(100vw - 6rem));
   }
 
   .header-actions .status-text {

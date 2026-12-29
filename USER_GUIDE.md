@@ -13,8 +13,16 @@ items and hosted output publishing require the account's privileges. Select
 **Sign out** to clear app credentials. This may not end a separate ArcGIS browser
 session. A loaded portal layer and its selected details are removed on sign-out.
 
+## Rails and panes
+
+The left rail opens **Filters**, **Data**, and **Sketch**. The right rail opens
+**Details** for selected features and **Patterns** for charts and export.
+Select the active rail button or the pane's close button to close it. On a
+narrow screen, one pane opens over the map at a time; close it to see the map.
+
 ## Filter incidents
 
+- Open **Filters** on the left rail.
 - The app begins with a 14-day date window.
 - Change start and end dates to adjust the scope.
 - Choose a crime type or enter text from offense, M.O., weapon, location, or district fields.
@@ -33,15 +41,16 @@ session. A loaded portal layer and its selected details are removed on sign-out.
 
 - **Choose basemap** changes the background map.
 - **Manage layers** shows map layers and lets you change their visibility.
-- **Temporary sketches** in the filters panel contains the drawing tools. Sketches are not saved,
+- **Sketch** on the left rail contains the drawing tools. Sketches are not saved,
   published, or used in the analysis and disappear when the page is reloaded.
+  On a narrow screen, close the pane after selecting a drawing tool to use the map.
   Select **Finish sketching** to return to incident selection or **Clear
   sketches** to remove the drawings. Sketching does not edit incidents.
 - **Home** returns to the initial map extent; **Zoom** changes map scale.
 
 ## Review patterns
 
-The panels report the most frequent crime type, highest district count, and the
+Open **Patterns** on the right rail. The pane reports the most frequent crime type, highest district count, and the
 most populated grid concentration. These are descriptive summaries of the selected
 records, not causation claims or forecasts.
 
@@ -53,12 +62,12 @@ about synthetic/exploratory use.
 
 ## Load a portal layer
 
-Sign in, enter a hosted feature item ID, and select **Load portal layer**. Private
+Open **Data** on the left rail. Sign in, enter a hosted feature item ID, and select **Load portal layer**. Private
 items require access through the signed-in account.
 
 ## Publish synthetic data
 
-Sign in and select **Publish synthetic layer**. The app creates a private hosted
+Open **Data**, sign in, and select **Publish synthetic layer**. The app creates a private hosted
 feature service owned by the signed-in account. Organization sharing is not enabled
 automatically in the prototype. Check ArcGIS storage and credit policies before
 publishing.
