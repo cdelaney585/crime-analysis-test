@@ -92,4 +92,6 @@ dates as excluded from date-filtered results.
 Open **Data**, sign in, and select **Publish synthetic layer**. The app creates a private hosted
 feature service owned by the signed-in account. Organization sharing is not enabled
 automatically in the prototype. Check ArcGIS storage and credit policies before
-publishing.
+publishing. The app checks edit results, owner, private item access, and feature
+count. If publishing or verification fails, inspect the reported item in ArcGIS
+Online; it may be incomplete and is not automatically deleted.

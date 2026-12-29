@@ -1012,7 +1012,8 @@ async function publishSyntheticLayer() {
     showAlert("Sign in with an authorized account before publishing.", "warning");
     return;
   }
-  const username = signedInCredential.userId;
+  const credential = signedInCredential;
+  const username = credential.userId;
   if (!username) {
     showAlert("ArcGIS user identity is unavailable.", "danger");
     return;
@@ -1020,7 +1021,21 @@ async function publishSyntheticLayer() {
 
   $("publish-status").textContent = "Creating private hosted feature service...";
   const name = `CrimeAnalysisSynthetic_${Date.now()}`;
-  const token = signedInCredential.token;
+  const token = credential.token;
+  const features = syntheticFeatures();
+  let createdItemId = null;
+  const request = async (url, options) => {
+    if (signedInCredential !== credential) throw new Error("Sign-in changed during publishing.");
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error(`ArcGIS request failed (HTTP ${response.status}).`);
+    const result = await response.json();
+    if (signedInCredential !== credential) throw new Error("Sign-in changed during publishing.");
+    if (!result || typeof result !== "object") throw new Error("ArcGIS returned an invalid response.");
+    if (result.error) throw new Error(result.error.message || "ArcGIS rejected the request.");
+    return result;
+  };
+  const post = (url, body) => request(url, { method: "POST", body });
+  $("publish-synthetic").disabled = true;
   const fields = [
     { name: "OBJECTID", alias: "OBJECTID", type: "esriFieldTypeOID", nullable: false, editable: false },
     { name: "incident_id", alias: "Incident ID", type: "esriFieldTypeString", length: 20 },
@@ -1060,13 +1075,28 @@ async function publishSyntheticLayer() {
       f: "json",
       token
     });
-    const createResponse = await fetch(`${appConfig.portalUrl}/sharing/rest/content/users/${encodeURIComponent(username)}/createService`, {
-      method: "POST",
-      body: createBody
-    }).then((r) => r.json());
-    if (!createResponse.success) throw new Error(createResponse.error?.message || "Hosted service creation failed.");
+    const createResponse = await post(`${appConfig.portalUrl}/sharing/rest/content/users/${encodeURIComponent(username)}/createService`, createBody);
+    if (!createResponse.success) throw new Error("Hosted service creation failed.");
+    if (typeof createResponse.itemId === "string" && createResponse.itemId) {
+      createdItemId = createResponse.itemId;
+      $("item-id").value = createdItemId;
+    }
+    if (!createdItemId || typeof createResponse.encodedServiceURL !== "string" ||
+        !createResponse.encodedServiceURL.includes("/rest/services/")) {
+      throw new Error("Hosted service creation did not return the required item ID and service URL.");
+    }
 
-    const serviceUrl = createResponse.encodedServiceURL;
+    let serviceUrl;
+    try {
+      serviceUrl = new URL(createResponse.encodedServiceURL);
+    } catch {
+      throw new Error("The hosted service URL is invalid.");
+    }
+    if (serviceUrl.protocol !== "https:" || !serviceUrl.hostname.endsWith(".arcgis.com") ||
+        serviceUrl.username || serviceUrl.password || serviceUrl.search || serviceUrl.hash) {
+      throw new Error("The hosted service URL must be an HTTPS ArcGIS Online service.");
+    }
+    serviceUrl = serviceUrl.href.replace(/\/$/, "");
     const adminUrl = serviceUrl.replace("/rest/services/", "/rest/admin/services/");
     const layerDefinition = {
       name: "Synthetic Incidents",
@@ -1086,29 +1116,48 @@ async function publishSyntheticLayer() {
       f: "json",
       token
     });
-    const addDefinitionResponse = await fetch(`${adminUrl}/addToDefinition`, {
-      method: "POST",
-      body: addDefinitionBody
-    }).then((r) => r.json());
-    if (addDefinitionResponse.error) throw new Error(addDefinitionResponse.error.message);
+    const addDefinitionResponse = await post(`${adminUrl}/addToDefinition`, addDefinitionBody);
+    if (addDefinitionResponse.success !== true) throw new Error("The hosted layer definition was not confirmed.");
 
     const featuresBody = new URLSearchParams({
       f: "json",
       token,
-      features: JSON.stringify(syntheticFeatures())
+      features: JSON.stringify(features)
     });
-    const addFeaturesResponse = await fetch(`${serviceUrl}/0/addFeatures`, {
-      method: "POST",
-      body: featuresBody
-    }).then((r) => r.json());
-    if (addFeaturesResponse.error) throw new Error(addFeaturesResponse.error.message);
+    const addFeaturesResponse = await post(`${serviceUrl}/0/addFeatures`, featuresBody);
+    if (!Array.isArray(addFeaturesResponse.addResults) ||
+        addFeaturesResponse.addResults.length !== features.length ||
+        addFeaturesResponse.addResults.some((result) => !result || result.success !== true)) {
+      throw new Error("ArcGIS did not confirm every synthetic feature was added.");
+    }
+    const item = await request(`${appConfig.portalUrl}/sharing/rest/content/items/${encodeURIComponent(createdItemId)}?f=json`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    let itemServiceUrl;
+    try {
+      itemServiceUrl = new URL(item.url).href.replace(/\/$/, "");
+    } catch {
+      throw new Error("The published item's service URL could not be verified.");
+    }
+    if (typeof item.owner !== "string" || item.owner.toLowerCase() !== username.toLowerCase() ||
+        item.access !== "private" || item.id !== createdItemId ||
+        item.type !== "Feature Service" || itemServiceUrl !== serviceUrl) {
+      throw new Error("The item's identity, service, owner, or private access could not be verified.");
+    }
+    const countResult = await post(`${serviceUrl}/0/query`,
+      new URLSearchParams({ f: "json", token, where: "1=1", returnCountOnly: "true" }));
+    if (countResult.count !== features.length) {
+      throw new Error("The hosted feature count does not match the synthetic dataset.");
+    }
 
-    $("item-id").value = createResponse.itemId;
-    $("publish-status").textContent = `Published private item ${createResponse.itemId}.`;
-    showAlert(`Published hosted feature layer item ${createResponse.itemId}.`);
+    $("publish-status").textContent = `Published item ${createdItemId}; owner, private item access, and ${features.length.toLocaleString()} features verified.`;
+    showAlert(`Published synthetic hosted feature layer item ${createdItemId}.`);
   } catch (error) {
-    $("publish-status").textContent = "Publishing failed.";
+    $("publish-status").textContent = createdItemId
+      ? `Publishing or verification failed. Item ${createdItemId} may be incomplete; review it in ArcGIS Online. No automatic cleanup was performed.`
+      : "Publishing failed; an item may have been created if the response was lost. Review your ArcGIS Online content.";
     showAlert(error?.message || "Hosted feature publishing failed.", "danger");
+  } finally {
+    $("publish-synthetic").disabled = false;
   }
 }
 

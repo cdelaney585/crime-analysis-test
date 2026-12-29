@@ -65,8 +65,11 @@ of 1,100 pixels or less, panes overlay the map and only one can be open at a tim
 
 The app publishes a private hosted feature service under the signed-in user.
 Name conflicts are resolved with a timestamp. The prototype uses the REST
-create-service and addToDefinition workflow. Verify the resulting item, owner,
-schema, sharing, feature count, and map appearance before reuse.
+create-service and addToDefinition workflow. It checks each edit result, the
+item owner and private item-access property, and the hosted feature count.
+These checks do not replace independent verification of service access, schema,
+sharing, and map appearance before reuse. A failed operation may leave an item;
+the app reports its ID when known and does not automatically delete it.
 
 No destructive cleanup is performed automatically.
 

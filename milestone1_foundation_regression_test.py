@@ -37,9 +37,9 @@ class FoundationRegressionTests(unittest.TestCase):
             "initializeApp().catch((error) => {",
             """window.testFoundation = {
               autoMapFields, normalizePortalFeature, retrieveCompleteFeatures,
-              loadPortalItem, applyMappingAndRefresh, applyCurrentDatasetFilters, selectMapFeatures,
+              loadPortalItem, applyMappingAndRefresh, applyCurrentDatasetFilters, selectMapFeatures, publishSyntheticLayer,
               setLayer: (layer) => { FeatureLayer = layer; },
-              signIn: () => { signedInCredential = { userId: 'test' }; },
+              signIn: () => { signedInCredential = { userId: 'test', token: 'test-token' }; },
               mapping: () => mappingState,
               activeLayer: () => syntheticLayer,
               mockMap: (map) => { mapElement = map || document.getElementById('main-map'); },
@@ -208,6 +208,93 @@ class FoundationRegressionTests(unittest.TestCase):
           return typeof module?.submitJob;
         }""")
         self.assertEqual(result, "function")
+
+    def test_synthetic_publishing_checks_results_and_private_item_access(self):
+        for scenario in ("success", "partial", "shared", "count", "definition", "http", "untrusted", "wrong-service"):
+            with self.subTest(scenario=scenario):
+                result = self.page.evaluate("""async scenario => {
+                  testFoundation.signIn();
+                  const original = window.fetch;
+                  let submitted = 0;
+                  let calls = [];
+                  window.fetch = async (url, options) => {
+                    calls.push(url);
+                    let value;
+                    if (url.endsWith('/createService')) {
+                      value = {success: true, itemId: 'mock-item',
+                        encodedServiceURL: scenario === 'untrusted'
+                          ? 'https://other.example.test/arcgis/rest/services/mock/FeatureServer'
+                          : 'https://services.arcgis.com/arcgis/rest/services/mock/FeatureServer'};
+                    } else if (url.endsWith('/addToDefinition')) {
+                      value = {success: scenario !== 'definition'};
+                    } else if (url.endsWith('/addFeatures')) {
+                      submitted = JSON.parse(options.body.get('features')).length;
+                      value = {addResults: Array.from({length: submitted},
+                        (_, index) => ({success: scenario !== 'partial' || index !== 0}))};
+                    } else if (url.endsWith('/content/items/mock-item?f=json')) {
+                      if (options.headers?.Authorization !== 'Bearer test-token') throw new Error('Missing authorization header');
+                      value = {id: 'mock-item', type: 'Feature Service', owner: 'test',
+                        url: scenario === 'wrong-service'
+                          ? 'https://services.arcgis.com/arcgis/rest/services/wrong/FeatureServer'
+                          : 'https://services.arcgis.com/arcgis/rest/services/mock/FeatureServer',
+                        access: scenario === 'shared' ? 'org' : 'private'};
+                    } else if (url.endsWith('/query')) {
+                      value = {count: scenario === 'count' ? submitted - 1 : submitted};
+                    } else { throw new Error('Unexpected mocked URL'); }
+                    return {ok: scenario !== 'http', status: 500, async json() { return value; }};
+                  };
+                  try { await testFoundation.publishSyntheticLayer(); }
+                  finally { window.fetch = original; }
+                  return {status: document.getElementById('publish-status').textContent,
+                    alert: document.getElementById('alert-message').textContent,
+                    itemId: document.getElementById('item-id').value,
+                    disabled: document.getElementById('publish-synthetic').disabled, calls};
+                }""", scenario)
+                self.assertFalse(result["disabled"])
+                if scenario == "success":
+                    self.assertIn("private item access", result["status"])
+                    self.assertEqual(result["itemId"], "mock-item")
+                    self.assertTrue(result["calls"][-1].endswith("/query"))
+                else:
+                    self.assertIn("failed", result["status"])
+                    self.assertNotIn("verified", result["status"])
+                    if scenario != "http":
+                        self.assertIn("mock-item", result["status"])
+
+    def test_synthetic_publishing_stops_after_signout(self):
+        result = self.page.evaluate("""async () => {
+          testFoundation.signIn();
+          testFoundation.stubIdentity();
+          const original = window.fetch;
+          let calls = [];
+          let release;
+          let started;
+          const waiting = new Promise(resolve => { started = resolve; });
+          window.fetch = async url => {
+            calls.push(url);
+            if (url.endsWith('/createService')) return {ok: true, async json() {
+              return {success: true, itemId: 'mock-item',
+                encodedServiceURL: 'https://services.arcgis.com/arcgis/rest/services/mock/FeatureServer'};
+            }};
+            if (url.endsWith('/addToDefinition')) {
+              started();
+              await new Promise(resolve => { release = resolve; });
+              return {ok: true, async json() { return {success: true}; }};
+            }
+            throw new Error('Publishing continued after sign-out');
+          };
+          try {
+            const publishing = testFoundation.publishSyntheticLayer();
+            await waiting;
+            await testFoundation.signOut();
+            release();
+            await publishing;
+          } finally { window.fetch = original; }
+          return {calls, status: document.getElementById('publish-status').textContent};
+        }""")
+        self.assertEqual(len(result["calls"]), 2)
+        self.assertIn("mock-item", result["status"])
+        self.assertIn("failed", result["status"])
 
     def test_missing_mapping_can_be_corrected(self):
         self.install_service('{"noDate":true}')
