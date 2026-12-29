@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" class="calcite-mode-dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#071824" />
+    <title>Crime Analysis Workbench</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="https://js.arcgis.com/5.1/"></script>
+    <script type="module" src="./config.js"></script>
+  </head>
+  <body>
+    <calcite-shell>
+      <calcite-navigation slot="header">
+        <calcite-navigation-logo slot="logo" heading="Crime Analysis Workbench" description="Synthetic crime analysis prototype"></calcite-navigation-logo>
+        <div slot="content-end" class="header-actions">
+          <span id="user-status" class="status-text">Signed out</span>
+          <calcite-button id="signin-button" kind="brand" scale="s">Sign in</calcite-button>
+          <calcite-button id="signout-button" kind="neutral" scale="s" hidden>Sign out</calcite-button>
+          <calcite-action id="theme-button" appearance="transparent" icon="brightness" text="Theme" label="Switch theme"></calcite-action>
+          <calcite-action id="help-button" appearance="transparent" icon="information" text="Help" label="Open help"></calcite-action>
+        </div>
+      </calcite-navigation>
+
+      <calcite-shell-panel slot="panel-start" position="start" width-scale="m">
+        <calcite-panel heading="Analysis filters" description="Set the incident scope">
+          <calcite-label>
+            Start date
+            <calcite-input-date-picker id="start-date"></calcite-input-date-picker>
+          </calcite-label>
+          <calcite-label>
+            End date
+            <calcite-input-date-picker id="end-date"></calcite-input-date-picker>
+          </calcite-label>
+          <calcite-label>
+            Crime type
+            <calcite-select id="crime-filter">
+              <calcite-option value="all" label="All crime types"></calcite-option>
+              <calcite-option value="ASSAULT" label="Assault"></calcite-option>
+              <calcite-option value="BURGLARY" label="Burglary"></calcite-option>
+              <calcite-option value="ROBBERY" label="Robbery"></calcite-option>
+              <calcite-option value="THEFT" label="Theft"></calcite-option>
+              <calcite-option value="VANDALISM" label="Vandalism"></calcite-option>
+              <calcite-option value="WEAPON" label="Weapon offense"></calcite-option>
+            </calcite-select>
+          </calcite-label>
+          <calcite-label>
+            Search incident attributes
+            <calcite-input id="text-filter" placeholder="M.O., location, weapon..."></calcite-input>
+          </calcite-label>
+          <calcite-label>
+            View
+            <calcite-segmented-control id="view-mode" layout="horizontal" width="full">
+              <calcite-segmented-control-item value="points" checked>Points</calcite-segmented-control-item>
+              <calcite-segmented-control-item value="heat">Heat</calcite-segmented-control-item>
+              <calcite-segmented-control-item value="clusters">Clusters</calcite-segmented-control-item>
+            </calcite-segmented-control>
+          </calcite-label>
+          <calcite-button id="apply-filter" kind="brand" width="full">Apply filters</calcite-button>
+          <calcite-button id="reset-filter" kind="neutral" width="full">Reset to 14 days</calcite-button>
+
+          <calcite-block heading="Data source" open>
+            <calcite-label>
+              Portal feature item ID
+              <calcite-input id="item-id" placeholder="Optional"></calcite-input>
+            </calcite-label>
+            <calcite-button id="load-item" kind="neutral" width="full">Load portal layer</calcite-button>
+            <calcite-button id="publish-synthetic" kind="brand" width="full">Publish synthetic layer</calcite-button>
+            <p id="publish-status" class="help-text" aria-live="polite">A synthetic data layer is shown until a portal item is loaded.</p>
+          </calcite-block>
+        </calcite-panel>
+      </calcite-shell-panel>
+
+      <calcite-shell-panel slot="panel-end" position="end" width-scale="m">
+        <calcite-panel heading="Patterns and charts" description="Review exploratory signals">
+          <div class="metric-grid">
+            <div><strong id="incident-count">0</strong><span>Incidents</span></div>
+            <div><strong id="pattern-count">0</strong><span>Patterns</span></div>
+          </div>
+          <calcite-block heading="Incident types" open>
+            <div id="crime-chart" class="bar-chart" aria-label="Incident types chart"></div>
+          </calcite-block>
+          <calcite-block heading="Time of day" open>
+            <div id="time-chart" class="bar-chart" aria-label="Time of day chart"></div>
+          </calcite-block>
+          <calcite-block heading="Detected patterns" open>
+            <div id="pattern-list"></div>
+          </calcite-block>
+          <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print">Export PDF report</calcite-button>
+        </calcite-panel>
+      </calcite-shell-panel>
+
+      <div class="map-container">
+        <arcgis-map id="main-map" center="-87.6298,41.8781" zoom="11" basemap="streets-vector">
+          <arcgis-home position="top-left"></arcgis-home>
+          <arcgis-zoom position="top-left"></arcgis-zoom>
+          <arcgis-scale-bar position="bottom-left" unit="dual"></arcgis-scale-bar>
+        </arcgis-map>
+      </div>
+    </calcite-shell>
+
+    <calcite-alert id="app-alert" kind="info" label="Application alert">
+      <div slot="title">Crime Analysis Workbench</div>
+      <div id="alert-message" slot="message"></div>
+    </calcite-alert>
+
+    <calcite-modal id="help-modal" class="help-modal" heading="Crime Analysis Workbench Help">
+      <div slot="content">
+        <h2>Workflow</h2>
+        <ol>
+          <li>Sign in with an authorized ArcGIS Online account.</li>
+          <li>Use the 14-day default or set custom filters.</li>
+          <li>Switch among points, heat, and clusters.</li>
+          <li>Select an incident to view its attributes.</li>
+          <li>Review charts and exploratory patterns, then export a PDF report.</li>
+        </ol>
+        <h2>Important limitations</h2>
+        <p>Use synthetic data only. Pattern summaries are descriptive, exploratory, and not proof of causation or a prediction of future crime. Individual decisions require independent verification.</p>
+        <p>Persistent output is private by default and owned by the signed-in user. Organization sharing is allowed only when the account and policy permit it.</p>
+      </div>
+      <calcite-button slot="primary" id="close-help" kind="brand">Close</calcite-button>
+    </calcite-modal>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

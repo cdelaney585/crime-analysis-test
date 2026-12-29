@@ -1,2 +1,79 @@
-# crime-analysis-test
+# Crime Analysis Workbench
+
+Static operational-prototype app for a law enforcement agency's crime analysis team.
+The app uses synthetic NIBRS-style records and is not an operational crime-prediction
+or emergency-response system.
+
+## Features
+
+- 14-day default incident filter with crime, text, and custom date filters
+- Point, heat map, and exploratory grid concentration views
+- Incident popups and chart summaries
+- Descriptive crime-type, district, time-of-day, and grid patterns
+- ArcGIS user OAuth sign-in and sign-out
+- Private hosted feature service publishing for authorized signed-in users
+- Dark/light accessible theme modes
+- Browser print-to-PDF report
+- In-app help
+
+## Local setup
+
+This is a plain static app; Node.js is not required.
+
+1. Use a permitted local HTTPS or HTTP static web server.
+2. Open the repository in VS Code.
+3. Register an OAuth browser app in `https://localdeployment.maps.arcgis.com`.
+4. Add the exact local callback URL and deployed callback URL:
+   - `http://localhost:<port>/oauth-callback.html`
+   - `https://cdelaney585.github.io/crime-analysis-test/oauth-callback.html`
+5. Set `appId` in `config.js`.
+6. Verify the ArcGIS organization URL and account privileges.
+7. Run the app at the local server origin.
+
+Example with Python: `python -m http.server 8080`
+
+Do not use `file://` URLs. Add a new OAuth redirect whenever the origin or path changes.
+
+## GitHub Pages
+
+The repository includes `.github/workflows/pages.yml`.
+
+1. In GitHub Pages settings, choose GitHub Actions.
+2. Push changes to `main`.
+3. Review the Actions run and deployment URL.
+4. Add that exact HTTPS URL and callback URL to the OAuth registration.
+
+The deployed app is public by default. GitHub Pages configuration does not hide the
+repository source or browser-delivered configuration.
+
+## OAuth and data security
+
+- Only set the public OAuth client ID in `config.js`.
+- Never commit passwords, access tokens, client secrets, or private records.
+- Private ArcGIS content requires the signed-in user's privileges.
+- Hosted synthetic outputs are created under the signed-in user's account.
+- Organization sharing or public sharing must be explicitly approved.
+- The app does not embed an administrator account.
+
+## Synthetic data
+
+The initial 1,000-record synthetic fixture is generated in the browser with fabricated
+NIBRS-style fields. The publishing button creates a private hosted feature service
+with the same synthetic records.
+
+Publishing requires an ArcGIS account with:
+
+- Create content privileges
+- Publish hosted feature services privileges
+- Feature editing where applicable
+- Available storage and approved credits
+
+## Validation
+
+Before operational use, verify sign-in, private item access, publishing, ownership,
+sharing, PDF export, charts, filtering, browser compatibility, keyboard operation,
+theme contrast, and the actual GitHub Pages base path.
+
+NIBRS field selections and custom agency terminology must be validated against the
+agency's approved data standard. Descriptive patterns are not predictive findings.
 

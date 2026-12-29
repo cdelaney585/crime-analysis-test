@@ -1,0 +1,190 @@
+:root,
+.calcite-mode-dark {
+  --calcite-color-background: #071824;
+  --calcite-color-foreground-1: #0C2231;
+  --calcite-color-foreground-2: #123247;
+  --calcite-color-foreground-3: #003B5C;
+  --calcite-color-border-1: #28495B;
+  --calcite-color-border-2: #28495B;
+  --calcite-color-border-3: #28495B;
+  --calcite-color-text-1: #F4F7F9;
+  --calcite-color-text-2: #AFC3CF;
+  --calcite-color-text-3: #AFC3CF;
+  --calcite-color-brand: #F2A900;
+  --calcite-color-brand-hover: #FFBF33;
+  --calcite-color-brand-press: #E09A00;
+  --app-navy: #003B5C;
+}
+
+.calcite-mode-light {
+  --calcite-color-background: #F7F7F7;
+  --calcite-color-foreground-1: #FFFFFF;
+  --calcite-color-foreground-2: #F2F2F2;
+  --calcite-color-foreground-3: #EBEBEB;
+  --calcite-color-border-1: #D4D4D4;
+  --calcite-color-border-2: #DEDEDE;
+  --calcite-color-border-3: #EBEBEB;
+  --calcite-color-text-1: #141414;
+  --calcite-color-text-2: #4A4A4A;
+  --calcite-color-text-3: #6B6B6B;
+  --calcite-color-brand: #007AC2;
+  --calcite-color-brand-hover: #00619B;
+  --calcite-color-brand-press: #004874;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--calcite-color-background);
+  color: var(--calcite-color-text-1);
+}
+
+calcite-navigation {
+  --calcite-navigation-background: var(--app-navy);
+}
+
+.calcite-mode-light calcite-navigation {
+  --calcite-navigation-background: transparent;
+  background: transparent;
+  border-bottom: 1px solid var(--calcite-color-border-1);
+}
+
+.header-actions,
+.metric-grid {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem;
+}
+
+.status-text,
+.help-text {
+  color: var(--calcite-color-text-2);
+  font-size: 0.875rem;
+}
+
+.map-container,
+#main-map {
+  width: 100%;
+  height: 100%;
+  min-height: 480px;
+}
+
+calcite-shell-panel {
+  --calcite-shell-panel-width: 20rem;
+  display: block;
+}
+
+calcite-shell-panel[hidden],
+.header-actions [hidden],
+[hidden] {
+  display: none !important;
+}
+
+calcite-label,
+calcite-block,
+calcite-button,
+calcite-segmented-control {
+  display: block;
+  margin-block-end: 0.75rem;
+}
+
+calcite-panel {
+  --calcite-panel-space: 0.75rem;
+  overflow-y: auto;
+}
+
+.metric-grid {
+  justify-content: space-around;
+  margin-bottom: 0.75rem;
+}
+
+.metric-grid div {
+  display: grid;
+  text-align: center;
+  min-width: 7rem;
+  padding: 0.75rem;
+  background: var(--calcite-color-foreground-2);
+  border: 1px solid var(--calcite-color-border-1);
+  border-radius: 0.25rem;
+}
+
+.metric-grid strong {
+  color: var(--calcite-color-brand);
+  font-size: 1.5rem;
+}
+
+.metric-grid span {
+  color: var(--calcite-color-text-2);
+  font-size: 0.75rem;
+}
+
+.bar-chart {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 7rem 1fr 2rem;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+}
+
+.bar-track {
+  height: 0.65rem;
+  background: var(--calcite-color-foreground-2);
+  border: 1px solid var(--calcite-color-border-1);
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: var(--calcite-color-brand);
+}
+
+.pattern-card {
+  border-left: 3px solid var(--calcite-color-brand);
+  background: var(--calcite-color-foreground-2);
+  padding: 0.65rem;
+  margin-block-end: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.pattern-card strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.help-modal {
+  display: none !important;
+}
+
+.help-modal.help-open {
+  display: block !important;
+}
+
+@media (max-width: 900px) {
+  calcite-shell-panel {
+    --calcite-shell-panel-width: 18rem;
+  }
+
+  .header-actions .status-text {
+    display: none;
+  }
+}
+
+@media print {
+  calcite-shell-panel,
+  calcite-navigation,
+  calcite-modal,
+  calcite-alert {
+    display: none !important;
+  }
+
+  .map-container {
+    height: 60vh;
+  }
+}
