@@ -3,6 +3,7 @@ import { initializeTemporalWorkflow } from "./temporal-workflow.js";
 import { initializeLocalTemporalWorkflow } from "./local-temporal-workflow.js";
 import { initializeLocalDailyTrend } from "./local-daily-trend-workflow.js";
 import { initializeBeforeAfterWorkflow } from "./before-after-workflow.js";
+import { initializeGroupedBeforeAfter } from "./grouped-before-after.js";
 import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
@@ -53,6 +54,7 @@ let getTemporalReport = () => null;
 let getLocalTemporalReport = () => null;
 let getLocalDailyTrendReport = () => null;
 let getBeforeAfterReport = () => null;
+let getGroupedBeforeAfterReport = () => null;
 let getConcentrationReport = () => null;
 let getStatisticsReport = () => null;
 let getLocalStatisticsReport = () => null;
@@ -1510,6 +1512,9 @@ function exportPdfReport() {
       { incident_date: "Incident date" },
       "Descriptive OLS slope of daily applied counts over inclusive UTC days; not a forecast, significance test, or causal finding.") +
     renderBeforeAfterReport(getBeforeAfterReport()) +
+    renderSummaryReport(getGroupedBeforeAfterReport(), "Grouped before/after counts",
+      { district: "District", crime_type: "Crime type", offense: "Offense description", location: "Location text" },
+      "Descriptive counts by text value only; not verified geographic areas, rates, impact, causation, or predictions.") +
     renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
       { district: "District", crime_type: "Crime type", offense: "Offense description" },
       "Descriptive counts of synthetic groups only. Top-fifth size is the ceiling of one fifth of observed groups; missing groups are excluded. This does not infer geography, rates, causation, or future outcomes, and is not vendor-equivalent.") +
@@ -1621,6 +1626,21 @@ async function initializeApp() {
     results: $("before-after-results")
   });
   getBeforeAfterReport = beforeAfterWorkflow.getReport;
+  if ($("grouped-before-after-field")) {
+    const groupedBeforeAfter = initializeGroupedBeforeAfter({
+      getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+      fieldInput: $("grouped-before-after-field"),
+      beforeStart: $("grouped-before-after-before-start"),
+      beforeEnd: $("grouped-before-after-before-end"),
+      afterStart: $("grouped-before-after-after-start"),
+      afterEnd: $("grouped-before-after-after-end"),
+      runButton: $("grouped-before-after-run"),
+      status: $("grouped-before-after-status"),
+      results: $("grouped-before-after-results")
+    });
+    getGroupedBeforeAfterReport = groupedBeforeAfter.getReport;
+    $("grouped-before-after-run").disabled = false;
+  }
   initializeAoristicWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,

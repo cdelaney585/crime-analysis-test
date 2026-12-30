@@ -30,6 +30,7 @@ or emergency-response system.
   with a fixed UTC offset and explicit missing/invalid timestamp counts
 - Local descriptive daily count trends over explicit UTC days, including zero-count days
 - Local descriptive before/after incident counts for equal-duration UTC periods
+- Local before/after counts by mapped text group, with missing-value accounting
 - Local descriptive victim and suspect count statistics for mapped applied records
 - Local literal M.O. search for complete synthetic or portal working sets,
   with links to matching incidents and explicit ASCII-boundary limitations
@@ -44,7 +45,7 @@ synthetic Notebook prototypes are labeled and start collapsed. Expand a tool
 to review its controls and method notes.
 Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. Pattern reports include completed temporal,
-before/after, concentration, and descriptive-statistics results for the current scope and
+before/after, grouped comparison, concentration, and descriptive-statistics results for the current scope and
 options; hulls, aoristic, search and near-repeat results are not included. Partial incident
 summaries export 1–100 selected records with limited fields and a capped list of
 other records with matching location text; text matches do not verify a place

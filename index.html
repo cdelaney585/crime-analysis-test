@@ -147,6 +147,24 @@
               <p id="before-after-status" class="help-text" aria-live="polite"></p>
               <div id="before-after-results" class="concentration-results" aria-live="polite"></div>
             </calcite-block>
+            <calcite-block heading="Before/after counts by group (local)" collapsible>
+              <p class="help-text">Compare recorded incident counts by text value in up to 10,000 applied records. Enter four UTC timestamps as YYYY-MM-DDTHH:MM:SSZ; periods must be positive, equal in duration, and non-overlapping. Starts are inclusive and ends exclusive. Values are trimmed and grouped case-sensitively. District and location text are not verified geographic areas or addresses. Counts are not rates, impact, causation, or predictions; source coverage and completeness are not verified. Applied filters can exclude records.</p>
+              <calcite-label>Incident attribute
+                <calcite-select id="grouped-before-after-field">
+                  <calcite-option value="district" label="District" selected></calcite-option>
+                  <calcite-option value="crime_type" label="Crime type"></calcite-option>
+                  <calcite-option value="offense" label="Offense description"></calcite-option>
+                  <calcite-option value="location" label="Location text (not a verified address)"></calcite-option>
+                </calcite-select>
+              </calcite-label>
+              <calcite-label>Before start (UTC, inclusive)<calcite-input id="grouped-before-after-before-start" placeholder="2024-01-01T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-label>Before end (UTC, exclusive)<calcite-input id="grouped-before-after-before-end" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-label>After start (UTC, inclusive)<calcite-input id="grouped-before-after-after-start" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-label>After end (UTC, exclusive)<calcite-input id="grouped-before-after-after-end" placeholder="2024-03-03T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-button id="grouped-before-after-run" kind="neutral" width="full" disabled>Compare counts by group</calcite-button>
+              <p id="grouped-before-after-status" class="help-text" aria-live="polite">Loading comparison. If it remains unavailable, refresh the app.</p>
+              <div id="grouped-before-after-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
             <calcite-block heading="Daily count trend (local)" collapsible>
               <p class="help-text">Compare daily applied incident counts over 1–366 UTC days. The descriptive line slope is not a forecast, significance test, or causal finding. A zero count does not establish that no incidents occurred; source and interval coverage are not verified. Applied filters may exclude records.</p>
               <calcite-label>Start day (UTC, inclusive)<calcite-input id="daily-trend-start" placeholder="YYYY-MM-DD"></calcite-input></calcite-label>

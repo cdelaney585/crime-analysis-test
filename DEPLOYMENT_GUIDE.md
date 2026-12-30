@@ -154,6 +154,9 @@ For local count statistics, verify a mapped numeric fixture with valid, missing,
 and invalid counts, and confirm the result and report clear after filter changes.
 For local daily trends, verify UTC day boundaries, zero-count days, missing
 timestamps, the calculated slope, and clearing after input or filter changes.
+For grouped before/after counts, reconcile both period totals and missing group
+values with a synthetic fixture; verify the 200-row display limit, report
+provenance, and clearing after inputs or applied filters change.
 The app reports incomplete transfer or missing required mappings instead of
 combining a portal count with synthetic summaries.
 Verify table selection and map highlighting in the target browser and SDK version.

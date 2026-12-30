@@ -130,6 +130,17 @@ nor incident completeness is verified. Counts are not rates, impact, causation,
 or forecasts. Changing inputs or the applied working set clears the result.
 The Pattern report includes a completed comparison for the current scope.
 
+The **Before/after counts by group (local)** tool compares recorded counts by
+district, crime type, offense, or location text in the applied working set.
+Enter the same four UTC boundaries described above. Text values are trimmed
+and grouped case-sensitively; missing values and timestamps are accounted for.
+The table displays at most 200 groups, with any display cutoff noted. District
+labels are not verified geographic boundaries, and location text is not a
+verified address. Counts and differences do not establish rates, impact,
+causation, or predictions; source coverage and completeness are unverified.
+Changing inputs or the applied working set clears the result. A completed
+comparison for the current scope is included in the Pattern report.
+
 The **Temporal profile (synthetic Notebook)** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users
 need authorized access and the run-web-tools privilege. Runs consume ArcGIS

@@ -235,6 +235,69 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(result["status"], "ready")
         self.assertEqual([r["OBJECTID"] for r in result["records"]], [2, 3])
 
+    def test_new_app_script_tolerates_cached_markup_without_grouped_comparison(self):
+        source = (ROOT / "index.html").read_text(encoding="utf-8")
+        source, replacements = re.subn(
+            r'\s*<calcite-block heading="Before/after counts by group \(local\)" collapsible>.*?</calcite-block>',
+            "", source, count=1, flags=re.DOTALL)
+        self.assertEqual(replacements, 1)
+        self.page.route("**/index.html", lambda route: route.fulfill(
+            status=200, content_type="text/html", body=source))
+        self.page.reload()
+        self.page.wait_for_function(
+            "window.crimeAnalysisDataFoundation?.getSnapshot().status === 'ready'", timeout=30000)
+        result = self.page.evaluate("""() => ({
+          groupControl: !!document.getElementById('grouped-before-after-field'),
+          count: Number(document.getElementById('incident-count').textContent),
+          records: crimeAnalysisDataFoundation.getSnapshot().records.length
+        })""")
+        self.assertFalse(result["groupControl"])
+        self.assertGreater(result["records"], 0)
+        self.assertEqual(result["count"], result["records"])
+
+    def test_grouped_before_after_uses_applied_portal_records_and_report(self):
+        self.install_service_with_client_layer()
+        result = self.page.evaluate("""async () => {
+          const dates = ['2024-01-02T00:00:00Z', '2024-01-03T00:00:00Z',
+            '2024-02-02T00:00:00Z', '2024-02-03T00:00:00Z', null];
+          const groups = ['A', 'B', 'A', 'A', null];
+          fixture.forEach((f, index) => {
+            f.attributes.incident_date = dates[index] === null ? null : Date.parse(dates[index]);
+            f.attributes.district = groups[index];
+          });
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          await testFoundation.loadPortalItem();
+          const ids = ['before-start', 'before-end', 'after-start', 'after-end']
+            .map(part => `grouped-before-after-${part}`);
+          const values = ['2024-01-01T00:00:00Z', '2024-02-01T00:00:00Z',
+            '2024-02-01T00:00:00Z', '2024-03-03T00:00:00Z'];
+          ids.forEach((id, index) => { document.getElementById(id).value = values[index]; });
+          document.getElementById('grouped-before-after-run').click();
+          const status = document.getElementById('grouped-before-after-status').textContent;
+          const text = document.getElementById('grouped-before-after-results').textContent;
+          const rows = [...document.querySelectorAll('#grouped-before-after-results tbody tr')]
+            .map(row => [...row.cells].map(cell => cell.textContent));
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const report = html;
+          document.getElementById(ids[0]).value = '2024-01-02T00:00:00Z';
+          document.getElementById('export-pdf').click();
+          const editedReport = html;
+          document.getElementById('text-filter').value = 'OTHER';
+          document.getElementById('apply-filter').click();
+          return {status, text, rows, report, editedReport,
+            cleared: document.getElementById('grouped-before-after-results').textContent};
+        }""")
+        self.assertIn("completed", result["status"].lower())
+        self.assertEqual(result["rows"], [["A", "1", "2", "1"], ["B", "1", "0", "-1"]])
+        self.assertIn("Mock source", result["text"])
+        self.assertIn("Grouped before/after counts", result["report"])
+        self.assertIn('<th scope="row">A</th><td>1</td><td>2</td><td>1</td>', result["report"])
+        self.assertIn("No completed result for Grouped before/after counts", result["editedReport"])
+        self.assertEqual(result["cleared"], "")
+
     def test_local_overnight_time_filter_follows_working_set_and_report(self):
         self.install_service_with_client_layer()
         result = self.page.evaluate("""async () => {
@@ -1399,12 +1462,12 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertTrue(all(group["labelledBy"] == group["headingId"] for group in group_data))
         self.assertTrue(all(group["nestedBlocks"] == 0 for group in group_data))
         blocks = analysis.locator("calcite-block")
-        self.assertEqual(blocks.count(), 11)
+        self.assertEqual(blocks.count(), 12)
         self.assertTrue(blocks.evaluate_all(
             "elements => elements.every(element => element.collapsible && !element.expanded)"))
 
         required_ids = [
-            "hull-run", "hull-clear", "before-after-run", "daily-trend-run",
+            "hull-run", "hull-clear", "before-after-run", "grouped-before-after-run", "daily-trend-run",
             "local-temporal-run", "temporal-run", "aoristic-run",
             "local-statistics-run", "frequency-run", "statistics-run",
             "concentration-run", "near-repeat-run",
