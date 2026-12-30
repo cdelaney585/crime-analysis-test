@@ -508,6 +508,11 @@ class FoundationRegressionTests(unittest.TestCase):
         })();""")
         self.page.reload()
         self.page.wait_for_function("window.crimeAnalysisDataFoundation")
+        self.page.locator("#analysis-action").click()
+        temporal_block = self.page.locator(
+            '#analysis-pane calcite-block[heading="Temporal profile (synthetic Notebook)"]')
+        temporal_block.click()
+        self.assertTrue(temporal_block.evaluate("(block) => block.expanded"))
         self.page.evaluate("document.getElementById('temporal-run').click()")
         self.page.wait_for_function(
             "document.getElementById('temporal-status').textContent.includes('completed')")
@@ -531,7 +536,6 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("daylight-saving changes are not applied", report["text"])
         self.assertEqual(report["hourly"], report["uiHourly"])
         self.assertEqual(report["daily"], report["uiDaily"])
-        self.page.evaluate("document.getElementById('analysis-action').click()")
         self.page.locator("#temporal-offset input").fill("60")
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#temporal-summary").inner_text(), "")
@@ -588,6 +592,10 @@ class FoundationRegressionTests(unittest.TestCase):
         )
         self.page.evaluate("(result) => { window.mockConcentrationOutput = JSON.stringify(result); }", result)
         self.page.evaluate("document.getElementById('analysis-action').click()")
+        concentration_block = self.page.locator(
+            '#analysis-pane calcite-block[heading="80/20 group concentration (synthetic Notebook)"]')
+        concentration_block.click()
+        self.assertTrue(concentration_block.evaluate("(block) => block.expanded"))
         self.page.locator("#concentration-run").click()
         self.page.wait_for_function(
             "document.getElementById('concentration-status').textContent.includes('completed')")
@@ -1001,7 +1009,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("(result) => { window.mockNearRepeatOutput = JSON.stringify(result); }", result)
         self.page.evaluate("""() => {
           document.getElementById('analysis-action').click();
-          document.querySelector('calcite-block[heading="Near-repeat pair analysis"]').expanded = true;
+          document.querySelector('calcite-block[heading="Near-repeat pair analysis (synthetic Notebook)"]').expanded = true;
         }""")
         self.page.locator("#near-repeat-run").click()
         self.page.wait_for_function(
@@ -1067,7 +1075,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("(result) => { window.mockAoristicOutput = JSON.stringify(result); }", result)
         self.page.evaluate("""() => {
           document.getElementById('analysis-action').click();
-          document.querySelector('calcite-block[heading="Aoristic time-span profile"]').expanded = true;
+          document.querySelector('calcite-block[heading="Aoristic time-span profile (synthetic Notebook)"]').expanded = true;
         }""")
         self.page.locator("#aoristic-run").click()
         self.page.wait_for_function("document.getElementById('aoristic-status').textContent.includes('completed')")
@@ -1113,6 +1121,10 @@ class FoundationRegressionTests(unittest.TestCase):
         )
         self.page.evaluate("(result) => { window.mockStatisticsOutput = JSON.stringify(result); }", result)
         self.page.evaluate("document.getElementById('analysis-action').click()")
+        statistics_block = self.page.locator(
+            '#analysis-pane calcite-block[heading="Descriptive statistics (synthetic Notebook)"]')
+        statistics_block.click()
+        self.assertTrue(statistics_block.evaluate("(block) => block.expanded"))
         self.page.locator("#statistics-run").click()
         self.page.wait_for_function(
             "document.getElementById('statistics-status').textContent.includes('completed')")
@@ -1301,6 +1313,70 @@ class FoundationRegressionTests(unittest.TestCase):
         after = self.page.evaluate("document.documentElement.classList.contains('calcite-mode-dark')")
         self.assertNotEqual(before, after)
 
+    def test_analyze_groups_tools_and_preserves_collapsed_notebook_results(self):
+        self.page.set_viewport_size({"width": 1280, "height": 900})
+        self.page.locator("#analysis-action").click()
+        analysis = self.page.locator("#analysis-pane")
+        self.assertTrue(analysis.is_visible())
+
+        group_data = self.page.locator("#analysis-pane .analysis-group").evaluate_all(
+            """groups => groups.map(group => ({
+              label: group.querySelector("h2")?.textContent,
+              labelledBy: group.getAttribute("aria-labelledby"),
+              headingId: group.querySelector("h2")?.id,
+              nestedBlocks: group.querySelectorAll("calcite-block calcite-block").length
+            }))"""
+        )
+        self.assertEqual([group["label"] for group in group_data], [
+            "Spatial analysis",
+            "Time patterns and comparisons",
+            "Counts and group summaries",
+            "Experimental spatial-temporal methods",
+        ])
+        self.assertTrue(all(group["labelledBy"] == group["headingId"] for group in group_data))
+        self.assertTrue(all(group["nestedBlocks"] == 0 for group in group_data))
+        blocks = analysis.locator("calcite-block")
+        self.assertEqual(blocks.count(), 11)
+        self.assertTrue(blocks.evaluate_all(
+            "elements => elements.every(element => element.collapsible && !element.expanded)"))
+
+        required_ids = [
+            "hull-run", "hull-clear", "before-after-run", "daily-trend-run",
+            "local-temporal-run", "temporal-run", "aoristic-run",
+            "local-statistics-run", "frequency-run", "statistics-run",
+            "concentration-run", "near-repeat-run",
+        ]
+        for control_id in required_ids:
+            with self.subTest(control_id=control_id):
+                self.assertEqual(self.page.locator(f"#{control_id}").count(), 1)
+
+        block = self.page.locator(
+            '#analysis-pane calcite-block[heading="Temporal profile (synthetic Notebook)"]')
+        self.assertFalse(block.evaluate("(element) => element.expanded"))
+        results = self.page.locator("#temporal-summary")
+        results.evaluate("(element) => element.textContent = 'Completed result stays in place'")
+        self.page.get_by_role(
+            "button", name="Temporal profile (synthetic Notebook)", exact=True
+        ).focus()
+        self.page.keyboard.press("Enter")
+        self.assertTrue(block.evaluate("(element) => element.expanded"))
+        self.page.keyboard.press("Enter")
+        self.assertFalse(block.evaluate("(element) => element.expanded"))
+        self.assertEqual(results.text_content(), "Completed result stays in place")
+
+        self.page.locator("#patterns-action").click()
+        self.page.locator("#analysis-action").click()
+        self.assertEqual(results.text_content(), "Completed result stays in place")
+        self.assertFalse(block.evaluate("(element) => element.expanded"))
+        self.assertTrue(results.evaluate("(element) => element.isConnected"))
+
+        dark_color = self.page.locator(".analysis-group > h2").first.evaluate(
+            "(element) => getComputedStyle(element).color")
+        self.page.locator("#theme-button").click()
+        light_color = self.page.locator(".analysis-group > h2").first.evaluate(
+            "(element) => getComputedStyle(element).color")
+        self.assertNotEqual(dark_color, light_color)
+
     def test_analysis_navigation_works_with_keyboard_on_narrow_screen(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.wait_for_function(
@@ -1321,6 +1397,15 @@ class FoundationRegressionTests(unittest.TestCase):
                 self.assertTrue(self.page.evaluate("(id) => document.getElementById(id).active", action))
                 self.assertEqual(self.page.evaluate("""(id) => [...document.getElementById(id)
                     .querySelectorAll(':scope > calcite-panel:not([hidden])')].length""", shell), 1)
+                if pane == "analysis-pane":
+                    block = self.page.locator(
+                        '#analysis-pane calcite-block[heading="Temporal profile (synthetic Notebook)"]')
+                    self.assertFalse(block.evaluate("(element) => element.expanded"))
+                    self.page.get_by_role(
+                        "button", name="Temporal profile (synthetic Notebook)", exact=True
+                    ).focus()
+                    self.page.keyboard.press("Enter")
+                    self.assertTrue(block.evaluate("(element) => element.expanded"))
                 self.page.evaluate("(id) => document.querySelector(`#${id} .close-pane`).setFocus()", pane)
                 self.page.keyboard.press("Enter")
                 self.page.wait_for_function(

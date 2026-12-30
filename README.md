@@ -37,7 +37,11 @@ or emergency-response system.
 
 The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,
-and **Report** export.
+and **Report** export. Analyze tools are grouped into spatial analysis, time
+patterns and comparisons, counts and group summaries, and experimental
+spatial-temporal methods. Each tool heading is an accessible disclosure;
+synthetic Notebook prototypes are labeled and start collapsed. Expand a tool
+to review its controls and method notes.
 Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. Pattern reports include completed temporal,
 before/after, concentration, and descriptive-statistics results for the current scope and

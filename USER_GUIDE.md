@@ -68,6 +68,12 @@ statistical hot spots.
 ## Analyze space, counts, and time
 
 Open **Analyze** on the left rail for the following tools.
+The pane groups tools under **Spatial analysis**, **Time patterns and
+comparisons**, **Counts and group summaries**, and **Experimental
+spatial-temporal methods**. Expand any tool's heading to reveal its controls
+and method limitations. These headings work with a keyboard; synthetic
+Notebook prototypes are labeled and start collapsed. Switching panes does not
+clear completed results; changing the applied working set does.
 
 For a **Convex hull of selected incidents**, select 3–10,000 records in the
 applied feature table, then select **Create convex hull**. ArcGIS calculates a
@@ -130,7 +136,7 @@ Only timestamps are sent to the configured tool.
 The app independently checks the returned hourly and daily counts and missing
 or invalid totals against those submitted timestamps before displaying them.
 
-The experimental **Aoristic time-span profile** uses an owner-private Notebook
+The experimental **Aoristic time-span profile (synthetic Notebook)** uses an owner-private Notebook
 web tool. Sign in with authorized access and the run-web-tools privilege.
 Its interface is for the built-in
 synthetic dataset only; it fabricates a 30–240 minute window starting at each
@@ -188,7 +194,7 @@ cutoff without selecting tied values. Location text is not a verified address
 or place. Changing the working set or attribute clears the result. Counts are
 descriptive, not rates, causation, or predictions.
 
-The experimental **Near-repeat pair analysis** uses an owner-private Notebook
+The experimental **Near-repeat pair analysis (synthetic Notebook)** uses an owner-private Notebook
 web tool. Sign in with authorized access and the run-web-tools privilege. It
 accepts only 2–250 complete built-in synthetic events in WGS 84 / UTM zone
 16N; no events are sampled or dropped. The app projects coordinates to meters,
@@ -262,8 +268,9 @@ Matches are descriptive and do not infer intent or guilt.
 
 Open **Report** on the right rail and choose a report type, then select **Export
 PDF report**. Allow popups; the browser print dialog can save or print the report.
-Both report types identify the applied date scope, weekday, crime and text filters, incident
-count, creation time, and source, including the item ID and sublayer for a portal
+Both report types identify the applied date scope, weekday, crime and text filters,
+the browser time-zone identifier captured when filters were applied (or note when
+it was not reported), incident count, creation time, and source, including the item ID and sublayer for a portal
 layer. Optional agency, analyst, and handling headings apply to reports until
 changed or the page is reloaded; they are not saved. Unapplied filter edits are
 not included.

@@ -118,158 +118,170 @@
         <calcite-panel id="analysis-pane" heading="Analyze space, counts, and time" description="Analyze applied incidents" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close analysis tools"></calcite-action>
           <p class="help-text">Choose a tool below. Results use the applied working set; changing it clears prior results.</p>
-          <calcite-block id="hull-block" heading="Convex hull of selected incidents">
-            <p class="help-text">Select 3–10,000 incidents in the feature table. A planar hull is calculated locally in longitude/latitude and drawn temporarily on the map; it is not a hot spot, risk area, or forecast. Distortion increases over large areas. Longitudes spanning 180 degrees or more and points outside the map's Web Mercator latitude range are not supported.</p>
-            <calcite-button id="hull-run" kind="neutral" width="full">Create convex hull</calcite-button>
-            <calcite-button id="hull-clear" kind="neutral" width="full" disabled>Clear convex hull</calcite-button>
-            <p id="hull-status" class="help-text" aria-live="polite"></p>
-          </calcite-block>
-          <calcite-block heading="Before/after incident counts (local descriptive)">
-            <p class="help-text">Compare counts in the complete applied working set, not incident rates or a measure of impact. Enter four UTC timestamps in the format YYYY-MM-DDTHH:MM:SSZ. Periods must have equal duration, with before ending no later than after starts. Starts are inclusive; ends are exclusive. Applied date or weekday filters may exclude incidents, including those with missing dates. Source coverage and completeness are not verified.</p>
-            <calcite-label>Before start (UTC, inclusive)<calcite-input id="before-after-before-start" placeholder="2024-01-01T00:00:00Z"></calcite-input></calcite-label>
-            <calcite-label>Before end (UTC, exclusive)<calcite-input id="before-after-before-end" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
-            <calcite-label>After start (UTC, inclusive)<calcite-input id="before-after-after-start" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
-            <calcite-label>After end (UTC, exclusive)<calcite-input id="before-after-after-end" placeholder="2024-03-03T00:00:00Z"></calcite-input></calcite-label>
-            <calcite-button id="before-after-run" kind="neutral" width="full">Compare incident counts</calcite-button>
-            <p id="before-after-status" class="help-text" aria-live="polite"></p>
-            <div id="before-after-results" class="concentration-results" aria-live="polite"></div>
-          </calcite-block>
-          <calcite-block heading="Daily count trend (local)">
-            <p class="help-text">Compare daily applied incident counts over 1–366 UTC days. The descriptive line slope is not a forecast, significance test, or causal finding. A zero count does not establish that no incidents occurred; source and interval coverage are not verified. Applied filters may exclude records.</p>
-            <calcite-label>Start day (UTC, inclusive)<calcite-input id="daily-trend-start" placeholder="YYYY-MM-DD"></calcite-input></calcite-label>
-            <calcite-label>End day (UTC, inclusive)<calcite-input id="daily-trend-end" placeholder="YYYY-MM-DD"></calcite-input></calcite-label>
-            <calcite-button id="daily-trend-run" kind="neutral" width="full">Calculate daily trend</calcite-button>
-            <p id="daily-trend-status" class="help-text" aria-live="polite"></p>
-            <div id="daily-trend-results" class="concentration-results" aria-live="polite"></div>
-          </calcite-block>
-          <calcite-block heading="Local temporal profile">
-            <p class="help-text">Count incident timestamps locally in up to 10,000 applied records. Uses a fixed UTC offset without daylight-saving changes. The interval table shows at most 366 periods; all valid timestamps contribute to the weekday/hour grid.</p>
-            <calcite-label>
-              UTC offset in minutes
-              <calcite-input id="local-temporal-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
-            </calcite-label>
-            <calcite-label>
-              Timeline interval
-              <calcite-select id="local-temporal-interval">
-                <calcite-option value="hour" label="Hour"></calcite-option>
-                <calcite-option value="day" label="Day" selected></calcite-option>
-                <calcite-option value="week" label="Week (starts Monday)"></calcite-option>
-                <calcite-option value="month" label="Month"></calcite-option>
-                <calcite-option value="quarter" label="Quarter"></calcite-option>
-                <calcite-option value="year" label="Year"></calcite-option>
-              </calcite-select>
-            </calcite-label>
-            <calcite-button id="local-temporal-run" kind="neutral" width="full">Run local temporal profile</calcite-button>
-            <p id="local-temporal-status" class="help-text" aria-live="polite"></p>
-            <p id="local-temporal-summary" class="help-text"></p>
-            <div id="local-temporal-grid" class="temporal-grid-container"></div>
-            <div id="local-temporal-timeline" class="temporal-grid-container"></div>
-          </calcite-block>
-          <calcite-block heading="Temporal profile (synthetic Notebook)" expanded>
-            <p class="help-text">Prototype: built-in synthetic data only. Counts use a fixed UTC offset and do not adjust for daylight saving.</p>
-            <calcite-label>
-              UTC offset in minutes
-              <calcite-input id="temporal-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
-            </calcite-label>
-            <calcite-button id="temporal-run" kind="neutral" width="full" disabled>Run temporal profile</calcite-button>
-            <calcite-button id="temporal-cancel" kind="neutral" width="full" disabled>Cancel temporal job</calcite-button>
-            <p id="temporal-status" class="help-text" aria-live="polite"></p>
-            <p id="temporal-summary" class="help-text"></p>
-            <div id="temporal-grid" class="temporal-grid-container"></div>
-            <div id="temporal-timeline" class="temporal-grid-container"></div>
-          </calcite-block>
-          <calcite-block heading="Aoristic time-span profile">
-            <p class="help-text">Experimental synthetic-only prototype. It invents a time window starting at each synthetic incident timestamp, lasting 30–240 minutes based on its working-set ID. These are not real incident intervals. It assumes event time is uniformly distributed within each window, uses a fixed UTC offset without daylight saving, and is not a forecast or verified vendor-equivalent method. Runs consume ArcGIS credits.</p>
-            <calcite-label>
-              UTC offset in minutes
-              <calcite-input id="aoristic-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
-            </calcite-label>
-            <calcite-button id="aoristic-run" kind="neutral" width="full" disabled>Run aoristic profile</calcite-button>
-            <calcite-button id="aoristic-cancel" kind="neutral" width="full" disabled>Cancel aoristic job</calcite-button>
-            <p id="aoristic-status" class="help-text" aria-live="polite">Aoristic analysis is unavailable until its Notebook web tool is published and configured.</p>
-            <div id="aoristic-results" class="concentration-results" aria-live="polite"></div>
-          </calcite-block>
-          <calcite-block heading="80/20 group concentration (synthetic Notebook)" expanded>
-            <p class="help-text">Synthetic-only method: top-fifth size = ceil(observed groups ÷ 5); the 80% target = ceil(grouped records × 0.8). Missing group values are excluded. This counts explicit groups only; it does not infer geography, causation, or future outcomes and is not vendor-equivalent.</p>
-            <calcite-label>
-              Group incidents by
-              <calcite-select id="concentration-group">
-                <calcite-option value="district" label="District" selected></calcite-option>
-                <calcite-option value="crime_type" label="Crime type"></calcite-option>
-                <calcite-option value="offense" label="Offense description"></calcite-option>
-              </calcite-select>
-            </calcite-label>
-            <calcite-button id="concentration-run" kind="neutral" width="full" disabled>Run 80/20 concentration</calcite-button>
-            <calcite-button id="concentration-cancel" kind="neutral" width="full" disabled>Cancel 80/20 job</calcite-button>
-            <p id="concentration-status" class="help-text" aria-live="polite">Configure a trusted HTTPS 80/20 Notebook web tool before running this analysis.</p>
-            <div id="concentration-results" class="concentration-results" aria-live="polite"></div>
-          </calcite-block>
-          <calcite-block heading="Count statistics (local)">
-            <p class="help-text">Summarize victim or suspect counts locally for up to 10,000 applied records. Whole-number values from 0 to 1,000,000,000 are valid; missing and invalid values are reported. This describes recorded values, not rates, causation, or predictions.</p>
-            <calcite-label>
-              Incident attribute
-              <calcite-select id="local-statistics-attribute">
-                <calcite-option value="victim_count" label="Victim count" selected></calcite-option>
-                <calcite-option value="suspect_count" label="Suspect count"></calcite-option>
-              </calcite-select>
-            </calcite-label>
-            <calcite-button id="local-statistics-run" kind="neutral" width="full">Run local count statistics</calcite-button>
-            <p id="local-statistics-status" class="help-text" aria-live="polite"></p>
-            <div id="local-statistics-results" class="concentration-results" aria-live="polite"></div>
-          </calcite-block>
-          <calcite-block heading="Descriptive statistics (synthetic Notebook)" expanded>
-            <p class="help-text">Prototype: built-in synthetic data only. Summaries describe selected counts, not rates, causation, or future outcomes.</p>
-            <calcite-label>
-              Incident attribute
-              <calcite-select id="statistics-attribute">
-                <calcite-option value="victim_count" label="Victim count" selected></calcite-option>
-                <calcite-option value="suspect_count" label="Suspect count"></calcite-option>
-              </calcite-select>
-            </calcite-label>
-            <calcite-button id="statistics-run" kind="neutral" width="full" disabled>Run descriptive statistics</calcite-button>
-            <calcite-button id="statistics-cancel" kind="neutral" width="full" disabled>Cancel statistics job</calcite-button>
-            <p id="statistics-status" class="help-text" aria-live="polite"></p>
-            <div id="statistics-results" class="concentration-results" aria-live="polite"></div>
-          </calcite-block>
-          <calcite-block heading="Frequency and group concentration (local)">
-            <p class="help-text">Count text values locally in up to 10,000 applied records. Values are trimmed and grouped case-sensitively; missing values are counted separately. The table shows up to 200 values. Location text does not establish a verified address or place.</p>
-            <calcite-label>
-              Incident attribute
-              <calcite-select id="frequency-field">
-                <calcite-option value="crime_type" label="Crime type" selected></calcite-option>
-                <calcite-option value="offense" label="Offense description"></calcite-option>
-                <calcite-option value="district" label="District"></calcite-option>
-                <calcite-option value="location" label="Location text (not a verified address)"></calcite-option>
-              </calcite-select>
-            </calcite-label>
-            <calcite-button id="frequency-run" kind="neutral" width="full">Create frequency and concentration</calcite-button>
-            <p id="frequency-status" class="help-text" aria-live="polite"></p>
-            <div id="frequency-results" class="concentration-results"></div>
-          </calcite-block>
-          <calcite-block heading="Near-repeat pair analysis">
-            <p class="help-text">Experimental synthetic-only conditional permutation analysis for 2–250 complete events within UTM zone 16N. Distances are projected meters; time lags are seconds. No events are sampled or dropped. Each bin array must contain 2–11 strictly increasing edges starting at zero; intervals are [low, high). Runs consume ArcGIS credits.</p>
-            <p class="help-text">Unadjusted one-sided p-values assume exchangeable times over fixed locations; they do not adjust for risk or multiple tests. Not a forecast, causal finding, risk score, or verified vendor-equivalent method.</p>
-            <calcite-label>
-              Distance bin edges in meters (JSON array)
-              <calcite-input id="near-repeat-distance" value="[0,250,500,1000]"></calcite-input>
-            </calcite-label>
-            <calcite-label>
-              Time-lag bin edges in seconds (JSON array)
-              <calcite-input id="near-repeat-time" value="[0,86400,604800,2592000]"></calcite-input>
-            </calcite-label>
-            <calcite-label>
-              Permutations (1–499; subject to work limit)
-              <calcite-input id="near-repeat-permutations" type="number" min="1" max="499" step="1" value="99"></calcite-input>
-            </calcite-label>
-            <calcite-label>
-              Nonnegative random seed
-              <calcite-input id="near-repeat-seed" type="number" min="0" step="1" value="2026"></calcite-input>
-            </calcite-label>
-            <calcite-button id="near-repeat-run" kind="neutral" width="full" disabled>Run near-repeat analysis</calcite-button>
-            <calcite-button id="near-repeat-cancel" kind="neutral" width="full" disabled>Cancel near-repeat job</calcite-button>
-            <p id="near-repeat-status" class="help-text" aria-live="polite">Near-repeat is unavailable until its Notebook web tool is published and configured.</p>
-            <div id="near-repeat-results" class="concentration-results" aria-live="polite"></div>
-          </calcite-block>
+          <section class="analysis-group" aria-labelledby="analysis-spatial-heading">
+            <h2 id="analysis-spatial-heading">Spatial analysis</h2>
+            <calcite-block id="hull-block" heading="Convex hull of selected incidents" collapsible>
+              <p class="help-text">Select 3–10,000 incidents in the feature table. A planar hull is calculated locally in longitude/latitude and drawn temporarily on the map; it is not a hot spot, risk area, or forecast. Distortion increases over large areas. Longitudes spanning 180 degrees or more and points outside the map's Web Mercator latitude range are not supported.</p>
+              <calcite-button id="hull-run" kind="neutral" width="full">Create convex hull</calcite-button>
+              <calcite-button id="hull-clear" kind="neutral" width="full" disabled>Clear convex hull</calcite-button>
+              <p id="hull-status" class="help-text" aria-live="polite"></p>
+            </calcite-block>
+          </section>
+          <section class="analysis-group" aria-labelledby="analysis-time-heading">
+            <h2 id="analysis-time-heading">Time patterns and comparisons</h2>
+            <calcite-block heading="Before/after incident counts (local descriptive)" collapsible>
+              <p class="help-text">Compare counts in the complete applied working set, not incident rates or a measure of impact. Enter four UTC timestamps in the format YYYY-MM-DDTHH:MM:SSZ. Periods must have equal duration, with before ending no later than after starts. Starts are inclusive; ends are exclusive. Applied date or weekday filters may exclude incidents, including those with missing dates. Source coverage and completeness are not verified.</p>
+              <calcite-label>Before start (UTC, inclusive)<calcite-input id="before-after-before-start" placeholder="2024-01-01T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-label>Before end (UTC, exclusive)<calcite-input id="before-after-before-end" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-label>After start (UTC, inclusive)<calcite-input id="before-after-after-start" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-label>After end (UTC, exclusive)<calcite-input id="before-after-after-end" placeholder="2024-03-03T00:00:00Z"></calcite-input></calcite-label>
+              <calcite-button id="before-after-run" kind="neutral" width="full">Compare incident counts</calcite-button>
+              <p id="before-after-status" class="help-text" aria-live="polite"></p>
+              <div id="before-after-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
+            <calcite-block heading="Daily count trend (local)" collapsible>
+              <p class="help-text">Compare daily applied incident counts over 1–366 UTC days. The descriptive line slope is not a forecast, significance test, or causal finding. A zero count does not establish that no incidents occurred; source and interval coverage are not verified. Applied filters may exclude records.</p>
+              <calcite-label>Start day (UTC, inclusive)<calcite-input id="daily-trend-start" placeholder="YYYY-MM-DD"></calcite-input></calcite-label>
+              <calcite-label>End day (UTC, inclusive)<calcite-input id="daily-trend-end" placeholder="YYYY-MM-DD"></calcite-input></calcite-label>
+              <calcite-button id="daily-trend-run" kind="neutral" width="full">Calculate daily trend</calcite-button>
+              <p id="daily-trend-status" class="help-text" aria-live="polite"></p>
+              <div id="daily-trend-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
+            <calcite-block heading="Local temporal profile" collapsible>
+              <p class="help-text">Count incident timestamps locally in up to 10,000 applied records. Uses a fixed UTC offset without daylight-saving changes. The interval table shows at most 366 periods; all valid timestamps contribute to the weekday/hour grid.</p>
+              <calcite-label>
+                UTC offset in minutes
+                <calcite-input id="local-temporal-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
+              </calcite-label>
+              <calcite-label>
+                Timeline interval
+                <calcite-select id="local-temporal-interval">
+                  <calcite-option value="hour" label="Hour"></calcite-option>
+                  <calcite-option value="day" label="Day" selected></calcite-option>
+                  <calcite-option value="week" label="Week (starts Monday)"></calcite-option>
+                  <calcite-option value="month" label="Month"></calcite-option>
+                  <calcite-option value="quarter" label="Quarter"></calcite-option>
+                  <calcite-option value="year" label="Year"></calcite-option>
+                </calcite-select>
+              </calcite-label>
+              <calcite-button id="local-temporal-run" kind="neutral" width="full">Run local temporal profile</calcite-button>
+              <p id="local-temporal-status" class="help-text" aria-live="polite"></p>
+              <p id="local-temporal-summary" class="help-text"></p>
+              <div id="local-temporal-grid" class="temporal-grid-container"></div>
+              <div id="local-temporal-timeline" class="temporal-grid-container"></div>
+            </calcite-block>
+            <calcite-block heading="Temporal profile (synthetic Notebook)" collapsible>
+              <p class="help-text">Prototype: built-in synthetic data only. Counts use a fixed UTC offset and do not adjust for daylight saving.</p>
+              <calcite-label>
+                UTC offset in minutes
+                <calcite-input id="temporal-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
+              </calcite-label>
+              <calcite-button id="temporal-run" kind="neutral" width="full" disabled>Run temporal profile</calcite-button>
+              <calcite-button id="temporal-cancel" kind="neutral" width="full" disabled>Cancel temporal job</calcite-button>
+              <p id="temporal-status" class="help-text" aria-live="polite"></p>
+              <p id="temporal-summary" class="help-text"></p>
+              <div id="temporal-grid" class="temporal-grid-container"></div>
+              <div id="temporal-timeline" class="temporal-grid-container"></div>
+            </calcite-block>
+            <calcite-block heading="Aoristic time-span profile (synthetic Notebook)" collapsible>
+              <p class="help-text">Experimental synthetic-only prototype. It invents a time window starting at each synthetic incident timestamp, lasting 30–240 minutes based on its working-set ID. These are not real incident intervals. It assumes event time is uniformly distributed within each window, uses a fixed UTC offset without daylight saving, and is not a forecast or verified vendor-equivalent method. Runs consume ArcGIS credits.</p>
+              <calcite-label>
+                UTC offset in minutes
+                <calcite-input id="aoristic-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
+              </calcite-label>
+              <calcite-button id="aoristic-run" kind="neutral" width="full" disabled>Run aoristic profile</calcite-button>
+              <calcite-button id="aoristic-cancel" kind="neutral" width="full" disabled>Cancel aoristic job</calcite-button>
+              <p id="aoristic-status" class="help-text" aria-live="polite">Aoristic analysis is unavailable until its Notebook web tool is published and configured.</p>
+              <div id="aoristic-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
+          </section>
+          <section class="analysis-group" aria-labelledby="analysis-counts-heading">
+            <h2 id="analysis-counts-heading">Counts and group summaries</h2>
+            <calcite-block heading="Count statistics (local)" collapsible>
+              <p class="help-text">Summarize victim or suspect counts locally for up to 10,000 applied records. Whole-number values from 0 to 1,000,000,000 are valid; missing and invalid values are reported. This describes recorded values, not rates, causation, or predictions.</p>
+              <calcite-label>
+                Incident attribute
+                <calcite-select id="local-statistics-attribute">
+                  <calcite-option value="victim_count" label="Victim count" selected></calcite-option>
+                  <calcite-option value="suspect_count" label="Suspect count"></calcite-option>
+                </calcite-select>
+              </calcite-label>
+              <calcite-button id="local-statistics-run" kind="neutral" width="full">Run local count statistics</calcite-button>
+              <p id="local-statistics-status" class="help-text" aria-live="polite"></p>
+              <div id="local-statistics-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
+            <calcite-block heading="Frequency and group concentration (local)" collapsible>
+              <p class="help-text">Count text values locally in up to 10,000 applied records. Values are trimmed and grouped case-sensitively; missing values are counted separately. The table shows up to 200 values. Location text does not establish a verified address or place.</p>
+              <calcite-label>
+                Incident attribute
+                <calcite-select id="frequency-field">
+                  <calcite-option value="crime_type" label="Crime type" selected></calcite-option>
+                  <calcite-option value="offense" label="Offense description"></calcite-option>
+                  <calcite-option value="district" label="District"></calcite-option>
+                  <calcite-option value="location" label="Location text (not a verified address)"></calcite-option>
+                </calcite-select>
+              </calcite-label>
+              <calcite-button id="frequency-run" kind="neutral" width="full">Create frequency and concentration</calcite-button>
+              <p id="frequency-status" class="help-text" aria-live="polite"></p>
+              <div id="frequency-results" class="concentration-results"></div>
+            </calcite-block>
+            <calcite-block heading="Descriptive statistics (synthetic Notebook)" collapsible>
+              <p class="help-text">Prototype: built-in synthetic data only. Summaries describe selected counts, not rates, causation, or future outcomes.</p>
+              <calcite-label>
+                Incident attribute
+                <calcite-select id="statistics-attribute">
+                  <calcite-option value="victim_count" label="Victim count" selected></calcite-option>
+                  <calcite-option value="suspect_count" label="Suspect count"></calcite-option>
+                </calcite-select>
+              </calcite-label>
+              <calcite-button id="statistics-run" kind="neutral" width="full" disabled>Run descriptive statistics</calcite-button>
+              <calcite-button id="statistics-cancel" kind="neutral" width="full" disabled>Cancel statistics job</calcite-button>
+              <p id="statistics-status" class="help-text" aria-live="polite"></p>
+              <div id="statistics-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
+            <calcite-block heading="80/20 group concentration (synthetic Notebook)" collapsible>
+              <p class="help-text">Synthetic-only method: top-fifth size = ceil(observed groups ÷ 5); the 80% target = ceil(grouped records × 0.8). Missing group values are excluded. This counts explicit groups only; it does not infer geography, causation, or future outcomes and is not vendor-equivalent.</p>
+              <calcite-label>
+                Group incidents by
+                <calcite-select id="concentration-group">
+                  <calcite-option value="district" label="District" selected></calcite-option>
+                  <calcite-option value="crime_type" label="Crime type"></calcite-option>
+                  <calcite-option value="offense" label="Offense description"></calcite-option>
+                </calcite-select>
+              </calcite-label>
+              <calcite-button id="concentration-run" kind="neutral" width="full" disabled>Run 80/20 concentration</calcite-button>
+              <calcite-button id="concentration-cancel" kind="neutral" width="full" disabled>Cancel 80/20 job</calcite-button>
+              <p id="concentration-status" class="help-text" aria-live="polite">Configure a trusted HTTPS 80/20 Notebook web tool before running this analysis.</p>
+              <div id="concentration-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
+          </section>
+          <section class="analysis-group" aria-labelledby="analysis-advanced-heading">
+            <h2 id="analysis-advanced-heading">Experimental spatial-temporal methods</h2>
+            <calcite-block heading="Near-repeat pair analysis (synthetic Notebook)" collapsible>
+              <p class="help-text">Experimental synthetic-only conditional permutation analysis for 2–250 complete events within UTM zone 16N. Distances are projected meters; time lags are seconds. No events are sampled or dropped. Each bin array must contain 2–11 strictly increasing edges starting at zero; intervals are [low, high). Runs consume ArcGIS credits.</p>
+              <p class="help-text">Unadjusted one-sided p-values assume exchangeable times over fixed locations; they do not adjust for risk or multiple tests. Not a forecast, causal finding, risk score, or verified vendor-equivalent method.</p>
+              <calcite-label>
+                Distance bin edges in meters (JSON array)
+                <calcite-input id="near-repeat-distance" value="[0,250,500,1000]"></calcite-input>
+              </calcite-label>
+              <calcite-label>
+                Time-lag bin edges in seconds (JSON array)
+                <calcite-input id="near-repeat-time" value="[0,86400,604800,2592000]"></calcite-input>
+              </calcite-label>
+              <calcite-label>
+                Permutations (1–499; subject to work limit)
+                <calcite-input id="near-repeat-permutations" type="number" min="1" max="499" step="1" value="99"></calcite-input>
+              </calcite-label>
+              <calcite-label>
+                Nonnegative random seed
+                <calcite-input id="near-repeat-seed" type="number" min="0" step="1" value="2026"></calcite-input>
+              </calcite-label>
+              <calcite-button id="near-repeat-run" kind="neutral" width="full" disabled>Run near-repeat analysis</calcite-button>
+              <calcite-button id="near-repeat-cancel" kind="neutral" width="full" disabled>Cancel near-repeat job</calcite-button>
+              <p id="near-repeat-status" class="help-text" aria-live="polite">Near-repeat is unavailable until its Notebook web tool is published and configured.</p>
+              <div id="near-repeat-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
+          </section>
         </calcite-panel>
         <calcite-panel id="narrative-pane" heading="Search incidents" description="Find nearby incidents or literal narrative terms" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close incident search"></calcite-action>
