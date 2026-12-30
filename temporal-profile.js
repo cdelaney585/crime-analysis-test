@@ -81,7 +81,7 @@ export function parseTemporalProfile(value, expectedTotal, expectedOffset) {
   return result;
 }
 
-function localTimestamp(value, offsetMinutes) {
+export function localTimestamp(value, offsetMinutes) {
   const match = TIMESTAMP.exec(value);
   if (!match) return null;
   const [, yearText, monthText, dayText, hourText, minuteText, secondText, fraction,

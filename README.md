@@ -19,18 +19,16 @@ or emergency-response system.
 - In-app help
 - Complete portal working-set loading with field mapping, sublayer selection, and paged feature transfer
 - Synthetic/portal map, feature table, charts, patterns, and reports based on the applied records
-- Synthetic-only Notebook web-tool prototypes for temporal, concentration,
-  descriptive statistics, and literal M.O. search
-- Near-repeat interface prepared but disabled until its Notebook web tool is
-  published and verified
-- Synthetic aoristic time-span interface prepared but disabled until its
-  Notebook web tool is published and verified
+- Synthetic-only, owner-private Notebook web-tool prototypes for temporal,
+  concentration, descriptive statistics, literal M.O. search, near-repeat,
+  and aoristic time-span profiles using simulated windows
 - Local geodesic proximity search around a selected incident, with optional
   time direction and difference limits and temporary map markers for displayed results
 - Local frequency and group-concentration tables for mapped crime type,
   offense, district, or unverified location text in the applied working set
 - Local weekday/hour and hour-to-year temporal counts for applied incidents,
   with a fixed UTC offset and explicit missing/invalid timestamp counts
+- Local descriptive before/after incident counts for equal-duration UTC periods
 - Temporary planar convex-hull visualization for selected applied incidents
 
 The left rail includes **Analyze** tools and narrative **Search**; the right

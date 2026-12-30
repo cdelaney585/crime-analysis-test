@@ -91,6 +91,23 @@ denied; cross-account access remains unverified. Set
 synthetic incident IDs and M.O. text and independently reconciles results.
 Runs consume credits.
 
+The synthetic near-repeat prototype uses an owner-private Notebook web tool.
+A known-result fixture, invalid-input failure, cancellation, anonymous-access
+denial, and a live app-workflow check were verified. Cross-account access and
+execution identity remain unverified. For another deployment, set
+`nearRepeatWebToolUrl` to the verified task URL and add its origin to
+`trustedWebToolOrigins`. It submits only built-in synthetic coordinates and
+timestamps and checks observed pair counts and p-value arithmetic, not the
+permutation draws. Runs consume credits.
+
+The synthetic aoristic prototype uses an owner-private Notebook web tool. A
+known-result fixture, invalid-input failure, cancellation, anonymous-access
+denial, and a live app-workflow check were verified. Cross-account access and
+execution identity remain unverified. Set `aoristicProfileWebToolUrl` and its
+trusted origin for another deployment. The app sends fabricated windows from
+built-in synthetic timestamps and checks returned counts and weights. Runs
+consume credits.
+
 The map uses SDK components for its basemap gallery, layer list, feature details,
 home, zoom, and sketch tools. Sketch graphics are temporary and are not published
 or used as feature edits. Verify these controls and feature selection when upgrading

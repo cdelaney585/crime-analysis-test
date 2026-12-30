@@ -31,6 +31,8 @@ jobs:
           python -m unittest discover -s tests -p test_near_repeat.py
           python -m unittest discover -s tests -p test_narrative_search.py
           python -m unittest discover -s tests -p test_concentration_80_20.py
+          python -m unittest discover -s tests -p test_spatial_grid_aggregation.py
+          python -m unittest discover -s tests -p test_before_after_counts.py
       - name: Prepare site
         run: |
           test -f index.html
@@ -42,6 +44,7 @@ jobs:
           test -f temporal-profile.js
           test -f temporal-workflow.js
           test -f local-temporal-workflow.js
+          test -f before-after-workflow.js
           test -f aoristic-client.js
           test -f aoristic-workflow.js
           test -f weekday-hour-grid.js
@@ -57,7 +60,7 @@ jobs:
           test -f narrative-search.js
           test -f narrative-search-workflow.js
           mkdir site
-          cp index.html styles.css app.js config.js web-tool.js analysis-report.js temporal-profile.js temporal-workflow.js local-temporal-workflow.js aoristic-client.js aoristic-workflow.js weekday-hour-grid.js concentration-80-20.js concentration-80-20-workflow.js descriptive-statistics.js descriptive-statistics-workflow.js near-repeat-client.js near-repeat-workflow.js proximity-search.js convex-hull.js frequency-table.js narrative-search.js narrative-search-workflow.js site/
+          cp index.html styles.css app.js config.js web-tool.js analysis-report.js temporal-profile.js temporal-workflow.js local-temporal-workflow.js before-after-workflow.js aoristic-client.js aoristic-workflow.js weekday-hour-grid.js concentration-80-20.js concentration-80-20-workflow.js descriptive-statistics.js descriptive-statistics-workflow.js near-repeat-client.js near-repeat-workflow.js proximity-search.js convex-hull.js frequency-table.js narrative-search.js narrative-search-workflow.js site/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

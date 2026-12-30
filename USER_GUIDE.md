@@ -91,6 +91,20 @@ result. On screen, nonzero grid cells use four intensity steps relative to the
 highest cell; the numeric counts remain available in every cell. Verify the
 incident-date mapping under **Data**.
 
+The **Before/after incident counts (local descriptive)** tool compares all
+records in the applied working set (up to 10,000, without sampling). Enter four
+explicit UTC timestamps as `YYYY-MM-DDTHH:MM:SSZ`. Both periods must be
+positive and equal in duration; the before period must end no later than the
+after period starts. Starts are inclusive and ends exclusive; a gap is allowed.
+The result includes counts, after-minus-before difference, percent change
+(undefined for a zero before count), records outside both periods, and
+missing/invalid normalized timestamps. Portal normalization can turn invalid
+source dates into blanks. Applied date filters use browser-local dates and can
+exclude records, including those without usable dates. Neither source coverage
+nor incident completeness is verified. Counts are not rates, impact, causation,
+or forecasts. Changing inputs or the applied working set clears the result;
+this independent local result is not included in the PDF report.
+
 The **Temporal profile (synthetic Notebook)** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users
 need authorized access and the run-web-tools privilege. Runs consume ArcGIS
@@ -102,8 +116,9 @@ Only timestamps are sent to the configured tool.
 The app independently checks the returned hourly and daily counts and missing
 or invalid totals against those submitted timestamps before displaying them.
 
-The experimental **Aoristic time-span profile** is unavailable until its
-Notebook is published and configured. Its interface is for the built-in
+The experimental **Aoristic time-span profile** uses an owner-private Notebook
+web tool. Sign in with authorized access and the run-web-tools privilege.
+Its interface is for the built-in
 synthetic dataset only; it fabricates a 30–240 minute window starting at each
 synthetic incident timestamp, using the working-set ID to choose the duration.
 These are not real incident intervals. It distributes one unit uniformly
@@ -150,9 +165,9 @@ cutoff without selecting tied values. Location text is not a verified address
 or place. Changing the working set or attribute clears the result. Counts are
 descriptive, not rates, causation, or predictions.
 
-The experimental **Near-repeat pair analysis** is unavailable until its
-Notebook is published and its trusted web-tool URL is configured. Once enabled,
-it accepts only 2–250 complete built-in synthetic events in WGS 84 / UTM zone
+The experimental **Near-repeat pair analysis** uses an owner-private Notebook
+web tool. Sign in with authorized access and the run-web-tools privilege. It
+accepts only 2–250 complete built-in synthetic events in WGS 84 / UTM zone
 16N; no events are sampled or dropped. The app projects coordinates to meters,
 uses supplied half-open distance and time-lag bins, and checks observed pair
 counts and p-value arithmetic against the inputs. It does not independently

@@ -1,6 +1,7 @@
 import { appConfig } from "./config.js";
 import { initializeTemporalWorkflow } from "./temporal-workflow.js";
 import { initializeLocalTemporalWorkflow } from "./local-temporal-workflow.js";
+import { initializeBeforeAfterWorkflow } from "./before-after-workflow.js";
 import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
@@ -1552,6 +1553,16 @@ async function initializeApp() {
     timeline: $("local-temporal-timeline")
   });
   getLocalTemporalReport = localTemporalWorkflow.getReport;
+  initializeBeforeAfterWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    beforeStart: $("before-after-before-start"),
+    beforeEnd: $("before-after-before-end"),
+    afterStart: $("before-after-after-start"),
+    afterEnd: $("before-after-after-end"),
+    runButton: $("before-after-run"),
+    status: $("before-after-status"),
+    results: $("before-after-results")
+  });
   initializeAoristicWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,

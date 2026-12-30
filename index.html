@@ -110,6 +110,16 @@
             <calcite-button id="hull-clear" kind="neutral" width="full" disabled>Clear convex hull</calcite-button>
             <p id="hull-status" class="help-text" aria-live="polite"></p>
           </calcite-block>
+          <calcite-block heading="Before/after incident counts (local descriptive)">
+            <p class="help-text">Compare counts in the complete applied working set, not incident rates or a measure of impact. Enter four UTC timestamps in the format YYYY-MM-DDTHH:MM:SSZ. Periods must have equal duration, with before ending no later than after starts. Starts are inclusive; ends are exclusive. Applied date filters may exclude incidents, including those with missing dates. Source coverage and completeness are not verified.</p>
+            <calcite-label>Before start (UTC, inclusive)<calcite-input id="before-after-before-start" placeholder="2024-01-01T00:00:00Z"></calcite-input></calcite-label>
+            <calcite-label>Before end (UTC, exclusive)<calcite-input id="before-after-before-end" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
+            <calcite-label>After start (UTC, inclusive)<calcite-input id="before-after-after-start" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
+            <calcite-label>After end (UTC, exclusive)<calcite-input id="before-after-after-end" placeholder="2024-03-03T00:00:00Z"></calcite-input></calcite-label>
+            <calcite-button id="before-after-run" kind="neutral" width="full">Compare incident counts</calcite-button>
+            <p id="before-after-status" class="help-text" aria-live="polite"></p>
+            <div id="before-after-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-block heading="Local temporal profile">
             <p class="help-text">Count incident timestamps locally in up to 10,000 applied records. Uses a fixed UTC offset without daylight-saving changes. The interval table shows at most 366 periods; all valid timestamps contribute to the weekday/hour grid.</p>
             <calcite-label>

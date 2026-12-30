@@ -1,10 +1,12 @@
 # Notebook web tools
 
 These notebooks contain synthetic-data analysis methods. The temporal profile,
-80/20 concentration, descriptive statistics, and narrative search prototypes
-have been published as owner-private ArcGIS Online web tools and tested with
-synthetic fixtures. The near-repeat and aoristic-profile Notebooks have not
-been published.
+80/20 concentration, descriptive statistics, narrative search, and aoristic
+prototypes have been published as owner-private ArcGIS Online web tools and tested
+with synthetic fixtures, as has a configured copy of the near-repeat Notebook.
+The square-grid and
+before/after count Notebooks are also local, unpublished prototypes; they are
+not yet integrated into the app.
 
 | Notebook | Inputs | Output |
 | --- | --- | --- |
@@ -14,23 +16,25 @@ been published.
 | `near_repeat.ipynb` | `records_json`, `distance_edges_json`, `time_edges_seconds_json`, `distance_unit` (String); `permutations`, `random_seed` (Long) | `analysis_json` (String) |
 | `narrative_search.ipynb` | Narrative records, literal include and exclude phrases, whole-word option, context length | `search_results_json` (String) |
 | `concentration_80_20.ipynb` | Synthetic records and explicit group attribute | `concentration_json` (String) |
+| `spatial_grid_aggregation.ipynb` | Projected-meter synthetic points, cell size, grid origin | `aggregation_json` (String) |
+| `before_after_counts.ipynb` | Synthetic records, group field, equal-duration UTC periods, declared observation coverage | `result_json` (String) |
 
-Each notebook describes its input schema, output, assumptions, and publication
-steps. Configure the matching parameters in the ArcGIS Online notebook editor,
-insert its generated output-writing code, and test the published tool with
-synthetic fixtures before sharing it with authorized users. Do not copy
-credentials or sensitive records into notebooks or their parameters.
+Each notebook describes its input schema, output, and assumptions; the
+web-tool notebooks also describe publication steps. Configure the matching
+parameters in the ArcGIS Online notebook editor, insert its generated
+output-writing code, and test the published tool with synthetic fixtures
+before sharing it with authorized users. Do not copy credentials or sensitive
+records into notebooks or their parameters.
 
 The temporal profile uses a fixed UTC offset and does not apply daylight-saving
 rules. Its daily timeline omits dates without incidents. The statistical tool documents its quantile and variance definitions
-and reports invalid or unrepresentable values. The unpublished aoristic profile
+and reports invalid or unrepresentable values. The aoristic profile
 allocates each valid `[start, end)` interval over fixed-offset weekday/hour bins
 in proportion to duration, assuming a uniform event time within the interval.
 It counts missing, invalid, and over-366-day intervals separately and fails
 without partial results above its work limit. It does not adjust for daylight
-saving. The app's synthetic-only interface is disabled until this Notebook is
-published and configured; it fabricates demo windows rather than collecting
-real incident time windows.
+saving. The app's synthetic-only interface fabricates demo windows rather than
+collecting real incident time windows.
 The near-repeat prototype uses
 explicitly projected coordinates and a conditional permutation test; its
 notebook documents pair counting, limits, and interpretation. These tools do
@@ -38,6 +42,13 @@ not make predictions. The narrative search is a bounded literal-search
 prototype; it does not implement regex, extraction, or identity resolution.
 The concentration prototype counts supplied groups and explicitly reports
 rounding and ties; it does not infer geography or establish vendor parity.
+The square-grid prototype counts points in occupied, fixed-origin, half-open
+cells, without inferring geographic coverage or statistical hot spots. Its
+indices and counts use exact decimal arithmetic; fractional cell size, origin,
+and bounds in JSON may be rounded to floating-point precision and should not
+be used to reconstruct exact cell membership. The before/after
+prototype compares equal-duration intervals and relies on caller-declared
+complete coverage; it cannot verify that coverage or establish causation.
 
 Each notebook embeds its corresponding Python implementation so it does not
 depend on the author's workspace. After changing an implementation, update its
@@ -50,6 +61,8 @@ python -m unittest discover -s tests -p test_descriptive_statistics.py -v
 python -m unittest discover -s tests -p test_near_repeat.py -v
 python -m unittest discover -s tests -p test_narrative_search.py -v
 python -m unittest discover -s tests -p test_concentration_80_20.py -v
+python -m unittest discover -s tests -p test_spatial_grid_aggregation.py -v
+python -m unittest discover -s tests -p test_before_after_counts.py -v
 ```
 
 These local tests do not establish that a web tool is published, that its
@@ -58,8 +71,10 @@ intended ArcGIS identity and sharing.
 
 ## Connecting the aoristic prototype
 
-The Notebook is not published or live-tested. After publishing and verifying it
-with synthetic fixtures, set `aoristicProfileWebToolUrl` in `config.js` to its
+The configured owner-private web tool passed a known-result fixture, invalid-input
+failure, cancellation, anonymous-access denial, and a live app-workflow check.
+Cross-account access and execution identity remain unverified. For another
+deployment, set `aoristicProfileWebToolUrl` in `config.js` to its verified
 HTTPS task URL and add its exact origin to `trustedWebToolOrigins`. The app
 submits only fabricated windows derived from the built-in synthetic incident
 timestamps and checks all returned weights and counts. It does not send portal
@@ -143,13 +158,16 @@ consume credits. This prototype does not establish vendor equivalence.
 
 ## Connecting the near-repeat prototype
 
-The near-repeat Notebook is not published. Publish it privately using its
-documented six-input, one-output contract, verify synthetic known-result,
-failure and cancellation jobs, then set `nearRepeatWebToolUrl` in `config.js`
-to the HTTPS task URL and add its exact origin to `trustedWebToolOrigins`.
-Remove local parameter defaults that would overwrite injected job values and
-insert the editor-generated output-writing cell. Do not copy credentials into
-the Notebook or configuration.
+The configured near-repeat tool is owner-private. A synthetic known-result job,
+invalid-input failure, cancellation, anonymous-access denial, and a live
+20-event app-workflow check were verified. Access by a second account remains
+unverified. For another deployment, publish and verify the Notebook privately
+using its documented six-input, one-output contract, then set
+`nearRepeatWebToolUrl` in `config.js` to its HTTPS task URL and add its exact
+origin to `trustedWebToolOrigins`. Remove local parameter defaults that would
+overwrite injected job values, insert the editor-generated output-writing cell,
+and verify that the notebook save completed before publication. Do not copy
+credentials into the Notebook or configuration.
 
 The app only accepts 2–250 complete built-in synthetic events in UTM zone 16N.
 It projects WGS 84 coordinates to EPSG:32616 meters and sends only projected

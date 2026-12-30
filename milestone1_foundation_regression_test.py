@@ -396,7 +396,14 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("No completed result for 80/20 group concentration is included.",
                       self.page.evaluate("window.reportHtml"))
 
-    def test_near_repeat_is_disabled_until_published(self):
+    def test_near_repeat_is_disabled_when_unconfigured(self):
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        config = re.sub(r'nearRepeatWebToolUrl: "[^"]*"',
+                        'nearRepeatWebToolUrl: ""', config)
+        self.page.route("**/config.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=config))
+        self.page.reload()
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation", timeout=30000)
         state = self.page.evaluate("""() => ({
           disabled: document.getElementById('near-repeat-run').disabled,
           status: document.getElementById('near-repeat-status').textContent
@@ -728,7 +735,14 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.locator("#near-repeat-seed input").fill("2027")
         self.assertEqual(self.page.locator("#near-repeat-results tbody tr").count(), 0)
 
-    def test_aoristic_control_is_disabled_until_published(self):
+    def test_aoristic_control_is_disabled_when_unconfigured(self):
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        config = re.sub(r'aoristicProfileWebToolUrl: "[^"]*"',
+                        'aoristicProfileWebToolUrl: ""', config)
+        self.page.route("**/config.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=config))
+        self.page.reload()
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation", timeout=30000)
         self.assertTrue(self.page.evaluate("document.getElementById('aoristic-run').disabled"))
         self.assertIn("published and configured", self.page.locator("#aoristic-status").text_content())
 
