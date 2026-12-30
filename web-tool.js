@@ -32,7 +32,16 @@ export async function runWebTool({
 
   const job = await geoprocessor.submitJob(taskUrl, parameters);
   if (onSubmitted) onSubmitted(job);
-  const completed = await job.waitForJobCompletion({ statusCallback: onStatus });
+  let completed;
+  try {
+    completed = await job.waitForJobCompletion({ statusCallback: onStatus });
+  } catch (error) {
+    const status = error?.jobStatus || job.jobStatus;
+    if (["job-failed", "job-cancelled", "job-timed-out"].includes(status)) {
+      throw new Error(`The web tool did not complete successfully (${status}).`);
+    }
+    throw error;
+  }
   if (completed.jobStatus !== "job-succeeded") {
     throw new Error(`The web tool did not complete successfully (${completed.jobStatus || "unknown status"}).`);
   }

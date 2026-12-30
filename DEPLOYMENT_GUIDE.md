@@ -64,8 +64,9 @@ writes. See `notebooks/README.md`.
 
 The configured 80/20 group concentration tool is also owner-private. A
 synthetic known-result job, including a cutoff tie and missing value, was
-verified; execution identity, failure/cancellation, and second-account access
-have not been independently verified for this tool. Runs consume credits.
+verified, as were invalid-input failure and cancellation; execution identity and
+second-account access have not been independently verified for this tool. Runs
+consume credits.
 The browser submits only the selected `district`, `crime_type`, or `offense`
 values from a ready built-in synthetic working set, and reconciles the complete
 `concentration_json` result against those records before display. For another

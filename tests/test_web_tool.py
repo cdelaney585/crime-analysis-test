@@ -108,6 +108,36 @@ class WebToolTests(unittest.TestCase):
         self.assertIn("job-cancelled", result[1])
         self.assertIn("required output", result[2])
 
+    def test_sdk_job_status_rejections_report_failure_and_preserve_other_errors(self):
+        result = self.run_js("""
+            const outcomes = [];
+            for (const status of ['job-failed', 'job-cancelled', 'job-timed-out', null]) {
+              const networkError = new Error('network unavailable');
+              const job = {
+                jobStatus: status || 'job-executing',
+                async waitForJobCompletion() {
+                  if (status === 'job-failed') throw {jobStatus: status};
+                  if (status) throw this;
+                  throw networkError;
+                }
+              };
+              try {
+                await api.runWebTool({
+                  geoprocessor: {async submitJob() { return job; }},
+                  url: 'https://tools.example.test/task',
+                  trustedOrigins: ['https://tools.example.test'],
+                  parameters: {}, outputNames: ['result']
+                });
+              } catch (error) {
+                outcomes.push({message: error.message, preserved: error === networkError});
+              }
+            }
+            return outcomes;
+        """)
+        for outcome, status in zip(result[:3], ["job-failed", "job-cancelled", "job-timed-out"]):
+            self.assertIn(status, outcome["message"])
+        self.assertEqual(result[3], {"message": "network unavailable", "preserved": True})
+
     def test_rejects_untrusted_or_credential_bearing_urls(self):
         result = self.run_js("""
             const values = ['http://tools.example.test/task',
@@ -286,6 +316,34 @@ class WebToolTests(unittest.TestCase):
         self.page.wait_for_function("document.querySelector('#status').textContent.includes('no result was used')")
         self.assertEqual(self.page.locator("#grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#summary").inner_text(), "")
+
+    def test_temporal_workflow_displays_sdk_job_failure(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `
+            <button id="run">Run</button><button id="cancel">Cancel</button>
+            <input id="offset" value="0"><p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
+          const {initializeTemporalWorkflow} = await import('/temporal-workflow.js');
+          const job = {
+            jobStatus: 'job-failed',
+            async waitForJobCompletion() { throw this; }
+          };
+          initializeTemporalWorkflow({
+            getSnapshot: () => ({revision: 1, status: 'ready', source: 'synthetic',
+              sourceLabel: 'synthetic', records: []}),
+            isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => job}),
+            toolUrl: 'https://tools.example.test/task',
+            trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            offsetInput: document.querySelector('#offset'), status: document.querySelector('#status'),
+            summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
+            timeline: document.querySelector('#timeline')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('job-failed')")
+        self.assertIn("Temporal analysis failed", self.page.locator("#status").inner_text())
+        self.assertEqual(self.page.locator("#grid tbody td").count(), 0)
 
     def test_temporal_workflow_refuses_an_unready_snapshot(self):
         result = self.page.evaluate("""async () => {

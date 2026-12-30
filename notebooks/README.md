@@ -79,9 +79,9 @@ Web-tool executions consume credits.
 ## Connecting the 80/20 concentration prototype
 
 The configured concentration tool is private to its owner. A synthetic
-known-result job including a tie and a missing value was verified; execution
-identity, failure/cancellation and second-account access remain unverified. For
-another deployment, publish and verify the tool, then set
+known-result job including a tie and a missing value, an invalid-input failure,
+and cancellation were verified; execution identity and second-account access
+remain unverified. For another deployment, publish and verify the tool, then set
 `concentration8020WebToolUrl` in `config.js` to its HTTPS GP task URL. Add the
 exact HTTPS origin (without a path or trailing slash) to
 `trustedWebToolOrigins`, which is also used by the temporal tool. These public
