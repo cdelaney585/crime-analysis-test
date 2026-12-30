@@ -111,6 +111,20 @@ are subject to projection distortion. This is not a forecast, causal finding,
 risk score, or a method verified equivalent to another product. Runs consume
 ArcGIS credits. Changing the working set or any parameter clears results.
 
+## Search nearby incidents
+
+Open **Search** on the left rail. Select exactly one incident on the map or in
+the feature table, then select **Use selected incident as origin**. Enter an
+inclusive maximum distance in meters and select **Find nearby incidents**.
+The app calculates geodesic distances locally for the complete applied working
+set, excluding the origin but including other incidents at the same location.
+It requires at most 10,000 applied records; narrow filters if necessary. The
+total counts all matches and the table shows the nearest 200, with ties ordered
+by working-set ID. Select a result to open its details. Changing the working set
+clears the origin; changing the distance clears the results. Capturing a new
+origin is explicit, so opening a result does not change it. Proximity does not
+establish a relationship or causation.
+
 ## Search synthetic narratives
 
 Open **Search** on the left rail. **Synthetic narrative search** searches the built-in synthetic M.O. field.
@@ -138,7 +152,7 @@ fixed-offset method, and completion time. Completed 80/20 concentration and
 descriptive statistics results are also included, with their selected fields,
 tables, method notes, and completion times. Changing the working set or an
 analysis option removes the affected result from subsequent reports until it
-is run again. Narrative search and near-repeat results are not included.
+is run again. Search and near-repeat results are not included.
 
 ## Load a portal layer
 

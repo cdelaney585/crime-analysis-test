@@ -4,6 +4,7 @@ import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
+import { initializeProximitySearch } from "./proximity-search.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -627,24 +628,23 @@ function clearFeatureSelection(message = "Select an incident or cluster on the m
   $("feature-status").textContent = message;
 }
 
-async function selectNarrativeIncident(incidentId, revision, isCurrent) {
+async function selectWorkingIncident(objectId, revision, isCurrent) {
   const table = $("working-feature-table");
   const layer = syntheticLayer;
-  const records = appliedRecords.filter((record) => record.incident_id === incidentId);
+  const records = appliedRecords.filter((record) => record.OBJECTID === objectId);
   if (!isCurrent()) return false;
-  if (workingStatus !== "ready" || workingSet || revision !== snapshotRevision ||
+  if (workingStatus !== "ready" || revision !== snapshotRevision ||
       !layer || table.layer !== layer || !table.highlightIds ||
       records.length !== 1 || records[0].OBJECTID == null) {
-    throw new Error("The incident is no longer available in the applied synthetic working set.");
+    throw new Error("The incident is no longer available in the applied working set.");
   }
-  const objectId = records[0].OBJECTID;
   const request = ++selectionRequest;
   const result = await layer.queryFeatures({ objectIds: [objectId], outFields: ["*"], returnGeometry: true });
   if (!isCurrent() || request !== selectionRequest || revision !== snapshotRevision ||
-      workingStatus !== "ready" || workingSet || layer !== syntheticLayer || table.layer !== layer) return false;
+      workingStatus !== "ready" || layer !== syntheticLayer || table.layer !== layer) return false;
   const feature = result.features?.[0];
   if (result.features?.length !== 1 || feature.getObjectId() !== objectId ||
-      feature.attributes.incident_id !== incidentId) {
+      feature.attributes.incident_id !== records[0].incident_id) {
     throw new Error("The matching incident could not be verified in the current layer.");
   }
   table.highlightIds.removeAll();
@@ -654,6 +654,15 @@ async function selectNarrativeIncident(incidentId, revision, isCurrent) {
   $("feature-status").textContent = "";
   setPane($("secondary-shell"), "features-pane", true);
   return true;
+}
+
+async function selectNarrativeIncident(incidentId, revision, isCurrent) {
+  if (!isCurrent()) return false;
+  const records = appliedRecords.filter((record) => record.incident_id === incidentId);
+  if (workingSet || records.length !== 1 || records[0].OBJECTID == null) {
+    throw new Error("The incident is no longer available in the applied synthetic working set.");
+  }
+  return selectWorkingIncident(records[0].OBJECTID, revision, isCurrent);
 }
 
 async function selectMapFeatures(event) {
@@ -1440,6 +1449,23 @@ async function initializeApp() {
     status: $("narrative-status"),
     results: $("narrative-results"),
     selectRecord: selectNarrativeIncident
+  });
+  initializeProximitySearch({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    isSnapshotCurrent: (revision) => workingStatus === "ready" &&
+      !(workingSet && workingSet.incomplete) && snapshotRevision === revision,
+    getSelectedIds: () => $("working-feature-table").highlightIds?.toArray() || [],
+    selectIncident: selectWorkingIncident,
+    loadGeodetic: async () => ({
+      Point,
+      geodeticDistanceOperator: await window.$arcgis.import("@arcgis/core/geometry/operators/geodeticDistanceOperator.js")
+    }),
+    originButton: $("proximity-origin"),
+    runButton: $("proximity-run"),
+    distanceInput: $("proximity-distance"),
+    originStatus: $("proximity-origin-status"),
+    status: $("proximity-status"),
+    results: $("proximity-results")
   });
 
   $("apply-filter").addEventListener("click", () => {

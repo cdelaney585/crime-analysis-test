@@ -28,7 +28,7 @@
           <calcite-action id="data-action" text="Data" label="Data source" icon="data" data-pane="data-pane"></calcite-action>
           <calcite-action id="sketch-action" text="Sketch" label="Temporary sketches" icon="pencil" data-pane="sketch-pane"></calcite-action>
           <calcite-action id="analysis-action" text="Analyze" label="Analyze counts and time" icon="analysis" data-pane="analysis-pane"></calcite-action>
-          <calcite-action id="narrative-action" text="Search" label="Search synthetic narratives" icon="search" data-pane="narrative-pane"></calcite-action>
+          <calcite-action id="narrative-action" text="Search" label="Search incidents" icon="search" data-pane="narrative-pane"></calcite-action>
         </calcite-action-bar>
         <calcite-panel id="filters-pane" heading="Analysis filters" description="Set the incident scope" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close analysis filters"></calcite-action>
@@ -171,8 +171,20 @@
             <div id="near-repeat-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
         </calcite-panel>
-        <calcite-panel id="narrative-pane" heading="Search synthetic narratives" description="Find literal phrases in M.O. text" hidden>
-          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close narrative search"></calcite-action>
+        <calcite-panel id="narrative-pane" heading="Search incidents" description="Find nearby incidents or synthetic narrative phrases" hidden>
+          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close incident search"></calcite-action>
+          <calcite-block heading="Proximity search" expanded>
+            <p class="help-text">Select one incident on the map or in the feature table, then use it as the origin. Search up to 10,000 applied records locally using geodesic distance; the origin is excluded. No records are sampled or dropped.</p>
+            <calcite-button id="proximity-origin" kind="neutral" width="full">Use selected incident as origin</calcite-button>
+            <p id="proximity-origin-status" class="help-text" aria-live="polite"></p>
+            <calcite-label>
+              Maximum distance in meters (inclusive)
+              <calcite-input id="proximity-distance" type="number" min="0" max="20100000" value="500"></calcite-input>
+            </calcite-label>
+            <calcite-button id="proximity-run" kind="neutral" width="full" disabled>Find nearby incidents</calcite-button>
+            <p id="proximity-status" class="help-text" aria-live="polite"></p>
+            <div id="proximity-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-block heading="Synthetic narrative search" expanded>
             <p class="help-text">Searches only the built-in synthetic M.O. field using literal, case-insensitive ASCII phrases. Enter up to 20 unique phrases per list, each at most 100 characters. Exclusion removes the entire record. This does not infer intent or guilt.</p>
             <calcite-label>
@@ -227,7 +239,7 @@
         </calcite-panel>
         <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
-          <p class="help-text">The report includes applied filters, incident count, detected patterns, and any completed temporal profile, 80/20 concentration, or descriptive statistics for the current working set and selected options. Narrative search and near-repeat results are not included.</p>
+          <p class="help-text">The report includes applied filters, incident count, detected patterns, and any completed temporal profile, 80/20 concentration, or descriptive statistics for the current working set and selected options. Search and near-repeat results are not included.</p>
           <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>

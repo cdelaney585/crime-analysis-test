@@ -23,6 +23,7 @@ or emergency-response system.
   descriptive statistics, and literal M.O. search
 - Near-repeat interface prepared but disabled until its Notebook web tool is
   published and verified
+- Local geodesic proximity search around a selected incident in the applied set
 
 The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,
@@ -30,7 +31,7 @@ and **Report** export.
 Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. PDF reports include completed temporal,
 concentration, and descriptive-statistics results for the current scope and
-options; narrative search and near-repeat results are not included.
+options; search and near-repeat results are not included.
 
 ## Local setup
 
