@@ -255,6 +255,9 @@ Open **Search** and expand **Local literal M.O. search** to search the mapped
 M.O. field of the complete applied synthetic or portal working set. Text stays
 in the browser and is not sent to a web tool. Enter 1–20 unique printable ASCII
 terms, one per line, up to 100 characters each; surrounding spaces are removed.
+Optionally enter up to 20 unique exclusion terms using the same rules. A match
+anywhere in a record excludes the whole record, even when an include term
+matches elsewhere. The result states how many included matches were excluded.
 Matching ignores ASCII letter case. Characters immediately outside a match
 must not be ASCII letters, digits, or underscores; non-ASCII characters are
 not treated as word characters or case-folded. The tool accepts up to 5,000
@@ -263,7 +266,7 @@ oversized or invalid input rather than sampling. The table shows counts per term
 and up to 200 incident links total; counts include all matches. Duplicate incident
 labels are distinguished by working-set ID, with source object IDs when available.
 Missing/blank text is counted.
-Changing terms or the applied working set clears results. This is literal
+Changing either term list or the applied working set clears results. This is literal
 matching, not negation, extraction, identity resolution, or proof of intent.
 The result is not included in reports.
 

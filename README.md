@@ -32,8 +32,8 @@ or emergency-response system.
 - Local descriptive before/after incident counts for equal-duration UTC periods
 - Local before/after counts by mapped text group, with missing-value accounting
 - Local descriptive victim and suspect count statistics for mapped applied records
-- Local literal M.O. search for complete synthetic or portal working sets,
-  with links to matching incidents and explicit ASCII-boundary limitations
+- Local literal M.O. search and record-wide literal exclusions for complete
+  synthetic or portal working sets, with incident links and ASCII-boundary limitations
 - Temporary planar convex-hull visualization for selected applied incidents
 
 The left rail includes **Analyze** tools and narrative **Search**; the right

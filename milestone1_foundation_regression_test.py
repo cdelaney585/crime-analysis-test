@@ -241,6 +241,13 @@ class FoundationRegressionTests(unittest.TestCase):
             r'\s*<calcite-block heading="Before/after counts by group \(local\)" collapsible>.*?</calcite-block>',
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
+        source, replacements = re.subn(
+            r'\s*<calcite-label>Exclude literal terms \(optional; one per line\).*?</calcite-label>',
+            "", source, count=1, flags=re.DOTALL)
+        self.assertEqual(replacements, 1)
+        source = source.replace(
+            '<calcite-button id="local-lexicon-run" kind="neutral" width="full" disabled>',
+            '<calcite-button id="local-lexicon-run" kind="neutral" width="full">')
         self.page.route("**/index.html", lambda route: route.fulfill(
             status=200, content_type="text/html", body=source))
         self.page.reload()
@@ -248,12 +255,24 @@ class FoundationRegressionTests(unittest.TestCase):
             "window.crimeAnalysisDataFoundation?.getSnapshot().status === 'ready'", timeout=30000)
         result = self.page.evaluate("""() => ({
           groupControl: !!document.getElementById('grouped-before-after-field'),
+          excludeControl: !!document.getElementById('local-lexicon-exclude'),
+          searchEnabled: !document.getElementById('local-lexicon-run').disabled,
           count: Number(document.getElementById('incident-count').textContent),
           records: crimeAnalysisDataFoundation.getSnapshot().records.length
         })""")
         self.assertFalse(result["groupControl"])
+        self.assertFalse(result["excludeControl"])
+        self.assertTrue(result["searchEnabled"])
         self.assertGreater(result["records"], 0)
         self.assertEqual(result["count"], result["records"])
+
+    def test_new_controls_start_disabled_without_app_initialization(self):
+        self.page.route("**/app.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=""))
+        self.page.reload()
+        self.assertTrue(self.page.evaluate("""() =>
+          document.getElementById('grouped-before-after-run').hasAttribute('disabled') &&
+          document.getElementById('local-lexicon-run').hasAttribute('disabled')"""))
 
     def test_grouped_before_after_uses_applied_portal_records_and_report(self):
         self.install_service_with_client_layer()
@@ -855,6 +874,20 @@ class FoundationRegressionTests(unittest.TestCase):
         rows.nth(0).locator("button").first.click()
         self.page.wait_for_function("""() =>
           document.getElementById('selected-features').features?.[0]?.attributes?.OBJECTID === 1""")
+        self.page.locator("#local-lexicon-exclude textarea").fill("no")
+        self.assertEqual(self.page.locator("#local-lexicon-results tbody tr").count(), 0)
+        self.page.locator("#local-lexicon-run").click()
+        text = self.page.locator("#local-lexicon-results").inner_text()
+        self.assertIn("2 matched at least one term", text)
+        self.assertIn("1 matching record was excluded", text)
+        self.assertEqual(rows.nth(0).locator("td").first.inner_text(), "2")
+        self.assertEqual(rows.nth(1).locator("td").first.inner_text(), "2")
+        self.assertNotIn("source object ID 2", text)
+        self.page.locator("#local-lexicon-exclude textarea").fill("red")
+        self.assertEqual(self.page.locator("#local-lexicon-results tbody tr").count(), 0)
+        self.page.locator("#local-lexicon-run").click()
+        self.assertIn("1 matched at least one term", self.page.locator("#local-lexicon-results").inner_text())
+        self.assertEqual(rows.nth(1).locator("td").first.inner_text(), "0")
         self.page.locator("#local-lexicon-terms textarea").fill("other")
         self.assertEqual(self.page.locator("#local-lexicon-results tbody tr").count(), 0)
         self.page.locator("#local-lexicon-run").click()

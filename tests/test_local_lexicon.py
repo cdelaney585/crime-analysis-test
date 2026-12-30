@@ -15,6 +15,12 @@ class LocalLexiconTests(unittest.TestCase):
     def setUpClass(cls):
         source = (ROOT / "local-lexicon.js").read_bytes()
         cls.module_url = "data:text/javascript;base64," + base64.b64encode(source).decode("ascii")
+        exclusions = (ROOT / "local-lexicon-exclusions.js").read_text(encoding="utf-8")
+        exclusions = exclusions.replace('"./local-lexicon.js"', json.dumps(cls.module_url))
+        exclusions_url = "data:text/javascript;base64," + base64.b64encode(exclusions.encode()).decode("ascii")
+        workflow = (ROOT / "local-lexicon-workflow.js").read_text(encoding="utf-8")
+        workflow = workflow.replace('"./local-lexicon-exclusions.js"', json.dumps(exclusions_url))
+        cls.workflow_url = "data:text/javascript;base64," + base64.b64encode(workflow.encode()).decode("ascii")
         cls.playwright = sync_playwright().start()
         cls.browser = cls.playwright.chromium.launch(
             headless=True, executable_path=str(CHROME) if CHROME.is_file() else None
@@ -164,9 +170,6 @@ class LocalLexiconTests(unittest.TestCase):
             self.assertIsInstance(outcomes[index], str, outcomes)
 
     def test_workflow_caps_links_without_truncating_counts_and_discards_stale_selection(self):
-        source = (ROOT / "local-lexicon-workflow.js").read_text(encoding="utf-8")
-        source = source.replace('"./local-lexicon.js"', json.dumps(self.module_url))
-        url = "data:text/javascript;base64," + base64.b64encode(source.encode()).decode("ascii")
         result = self.page.evaluate("""async url => {
           const {initializeLocalLexiconWorkflow} = await import(url);
           const termsInput = document.createElement('textarea');
@@ -197,12 +200,47 @@ class LocalLexiconTests(unittest.TestCase):
           snapshot.mapping = {};
           runButton.click();
           return {...before, after, remaining, loading:status.textContent};
-        }""", url)
+        }""", self.workflow_url)
         self.assertEqual((result["count"], result["links"], result["images"]), ("201", 200, 0))
         self.assertIn("Showing 200 of 201 links", result["text"])
         self.assertIn("Enter literal terms", result["after"])
         self.assertEqual(result["remaining"], 0)
         self.assertIn("No complete applied working set", result["loading"])
+
+    def test_workflow_exclusions_clear_results_and_pending_selection(self):
+        result = self.page.evaluate("""async url => {
+          const {initializeLocalLexiconWorkflow} = await import(url);
+          const termsInput = document.createElement('textarea');
+          const excludeInput = document.createElement('textarea');
+          const runButton = document.createElement('button');
+          const status = document.createElement('p');
+          const results = document.createElement('div');
+          document.body.append(termsInput, excludeInput, runButton, status, results);
+          const snapshot = {status:'ready', incomplete:false, revision:1, mapping:{mo:'mo'},
+            sourceLabel:'fixture', records:[
+              {OBJECTID:1, incident_id:'one', mo:'car no'},
+              {OBJECTID:2, incident_id:'two', mo:'car'}]};
+          let finish;
+          initializeLocalLexiconWorkflow({getSnapshot:()=>snapshot, termsInput, excludeInput,
+            runButton, status, results, selectIncident:()=>new Promise(resolve => {finish = resolve;})});
+          termsInput.value = 'car';
+          excludeInput.value = 'no';
+          runButton.click();
+          const before = {text:results.textContent, links:results.querySelectorAll('button').length,
+            link:results.querySelector('button').textContent};
+          results.querySelector('button').click();
+          excludeInput.value = 'other';
+          excludeInput.dispatchEvent(new Event('input'));
+          finish(true);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          return {...before, after:status.textContent, remaining:results.children.length};
+        }""", self.workflow_url)
+        self.assertIn("1 matched at least one term after exclusions", result["text"])
+        self.assertIn("1 matching record was excluded", result["text"])
+        self.assertEqual(result["links"], 1)
+        self.assertIn("two", result["link"])
+        self.assertIn("Enter literal terms", result["after"])
+        self.assertEqual(result["remaining"], 0)
 
 
 if __name__ == "__main__":

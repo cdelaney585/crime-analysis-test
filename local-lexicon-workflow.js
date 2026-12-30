@@ -1,6 +1,6 @@
-import { matchLocalLexicon } from "./local-lexicon.js";
+import { matchLocalLexiconWithExclusions } from "./local-lexicon-exclusions.js";
 
-export function initializeLocalLexiconWorkflow({ getSnapshot, termsInput, runButton, status, results, selectIncident }) {
+export function initializeLocalLexiconWorkflow({ getSnapshot, termsInput, excludeInput = null, runButton, status, results, selectIncident }) {
   let selectionAttempt = 0;
   const invalidate = () => {
     selectionAttempt++;
@@ -8,8 +8,10 @@ export function initializeLocalLexiconWorkflow({ getSnapshot, termsInput, runBut
     status.textContent = "Enter literal terms to search the applied M.O. field locally.";
   };
   document.addEventListener("working-set-changed", invalidate);
-  for (const event of ["input", "change", "calciteInputInput", "calciteTextAreaInput"]) {
-    termsInput.addEventListener(event, invalidate);
+  for (const input of [termsInput, excludeInput].filter(Boolean)) {
+    for (const event of ["input", "change", "calciteInputInput", "calciteTextAreaInput", "calciteTextAreaChange"]) {
+      input.addEventListener(event, invalidate);
+    }
   }
   runButton.addEventListener("click", () => {
     invalidate();
@@ -22,16 +24,20 @@ export function initializeLocalLexiconWorkflow({ getSnapshot, termsInput, runBut
         throw new Error("M.O. has no mapped field. Choose a compatible field in Data source.");
       }
       const text = termsInput.value;
-      if (typeof text !== "string" || text.length > 2100) {
-        throw new Error("The term list must contain at most 2,100 characters.");
+      const excludeText = excludeInput ? excludeInput.value : "";
+      if (typeof text !== "string" || text.length > 2100 ||
+          typeof excludeText !== "string" || excludeText.length > 2100) {
+        throw new Error("Each term list must contain at most 2,100 characters.");
       }
       const terms = text.split("\n").map((term) => term.trim()).filter(Boolean);
-      const result = matchLocalLexicon(snapshot, terms);
+      const excludeTerms = excludeText.split("\n").map((term) => term.trim()).filter(Boolean);
+      const result = matchLocalLexiconWithExclusions(snapshot, terms, excludeTerms);
       const records = new Map(result.records.map((record) => [record.OBJECTID, record]));
       const summary = document.createElement("p");
       summary.className = "help-text";
       summary.textContent = `${result.total_records.toLocaleString()} applied records; ` +
-        `${result.matched_record_count.toLocaleString()} matched at least one term; ` +
+        `${result.matched_record_count.toLocaleString()} matched at least one term after exclusions; ` +
+        `${result.excluded_record_count.toLocaleString()} matching ${result.excluded_record_count === 1 ? "record was" : "records were"} excluded by a literal exclusion term; ` +
         `${result.missing_count.toLocaleString()} had missing or blank text. ` +
         "Matches are literal, not interpretations of meaning or negation.";
       const table = document.createElement("table");
@@ -68,7 +74,8 @@ export function initializeLocalLexiconWorkflow({ getSnapshot, termsInput, runBut
           button.setAttribute("aria-label", `View incident ${button.textContent}`);
           button.addEventListener("click", async () => {
             const attempt = ++selectionAttempt;
-            const isCurrent = () => attempt === selectionAttempt && results.contains(button);
+            const isCurrent = () => attempt === selectionAttempt && results.contains(button) &&
+              termsInput.value === text && (!excludeInput || excludeInput.value === excludeText);
             status.textContent = "Opening incident details...";
             try {
               const opened = await selectIncident(objectId, result.revision, isCurrent);

@@ -339,9 +339,10 @@
             <div id="proximity-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
           <calcite-block heading="Local literal M.O. search">
-            <p class="help-text">Search the mapped M.O. field in the complete applied working set locally, without sending text to a web tool. Up to 5,000 records, 50,000 UTF-16 code units per M.O., and 400,000 code units total; no records are sampled. Enter up to 20 unique printable ASCII terms, one per line, each at most 100 characters. Outer spaces are removed. Matching ignores ASCII letter case; characters immediately outside a match must not be ASCII letters, digits, or underscores. This does not interpret negation, identity, intent, or guilt.</p>
+            <p class="help-text">Search the mapped M.O. field in the complete applied working set locally, without sending text to a web tool. Up to 5,000 records, 50,000 UTF-16 code units per M.O., and 400,000 code units total; no records are sampled. Enter up to 20 unique printable ASCII terms per list, one per line, each at most 100 characters. Outer spaces are removed. Matching ignores ASCII letter case; characters immediately outside a match must not be ASCII letters, digits, or underscores. An exclusion term anywhere in a record removes the whole record, even if an include term also matches elsewhere. This does not interpret negation, identity, intent, or guilt. If the search button remains disabled, refresh the app.</p>
             <calcite-label>Literal terms (one per line)<calcite-text-area id="local-lexicon-terms" rows="3" max-length="2100" limit-text></calcite-text-area></calcite-label>
-            <calcite-button id="local-lexicon-run" kind="neutral" width="full">Search applied M.O. text</calcite-button>
+            <calcite-label>Exclude literal terms (optional; one per line)<calcite-text-area id="local-lexicon-exclude" rows="2" max-length="2100" limit-text></calcite-text-area></calcite-label>
+            <calcite-button id="local-lexicon-run" kind="neutral" width="full" disabled>Search applied M.O. text</calcite-button>
             <p id="local-lexicon-status" class="help-text" aria-live="polite"></p>
             <div id="local-lexicon-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>

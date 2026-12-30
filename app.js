@@ -9,7 +9,7 @@ import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
 import { initializeLocalCountStatistics } from "./local-count-statistics.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
-import { initializeLocalLexiconWorkflow } from "./local-lexicon-workflow.js";
+import { initializeLocalLexiconWorkflow } from "./local-lexicon-workflow.js?v=exclusions-1";
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
 import { initializeProximitySearch } from "./proximity-search.js";
 import { initializeConvexHull } from "./convex-hull.js";
@@ -1735,11 +1735,13 @@ async function initializeApp() {
   initializeLocalLexiconWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     termsInput: $("local-lexicon-terms"),
+    excludeInput: $("local-lexicon-exclude"),
     runButton: $("local-lexicon-run"),
     status: $("local-lexicon-status"),
     results: $("local-lexicon-results"),
     selectIncident: selectWorkingIncident
   });
+  $("local-lexicon-run").disabled = false;
   initializeProximitySearch({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSnapshotCurrent: (revision) => workingStatus === "ready" &&
