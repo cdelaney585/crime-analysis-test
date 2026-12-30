@@ -406,14 +406,19 @@
         </calcite-panel>
         <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
-          <p class="help-text">Pattern reports include completed local and synthetic Notebook temporal profiles, local daily trend and before/after counts, grouped comparisons, field and count summaries, frequency and group concentration, synthetic 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text; maps, photos, and other related-record analysis are not included. Hulls, aoristic, search, and near-repeat results are not included.</p>
+          <p class="help-text">Pattern reports include completed local and synthetic Notebook temporal profiles, local daily trend and before/after counts, grouped comparisons, field and count summaries, frequency and group concentration, synthetic 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text. The partial location-text profile summarizes matching text values, not verified places. Maps, photos, and other related-record analysis are not included. Hulls, aoristic, search, and near-repeat results are not included.</p>
           <calcite-label>
             Report type
             <calcite-select id="report-type">
               <calcite-option value="patterns" label="Pattern report" selected></calcite-option>
               <calcite-option value="incidents" label="Selected incident summaries (partial)"></calcite-option>
+              <calcite-option id="report-location-option" value="location-text-profile" label="Location text profile (partial)" disabled></calcite-option>
             </calcite-select>
           </calcite-label>
+          <calcite-block heading="Location text for partial profile" collapsible>
+            <p class="help-text">Required only for the location-text profile. Enter the complete text value to match; surrounding and repeated whitespace are ignored and JavaScript lowercase is used, not full Unicode case folding. Matching text does not verify an address or physical location. If the profile option remains disabled, refresh the app.</p>
+            <calcite-label>Location text<calcite-input id="report-location-text" max-length="500"></calcite-input></calcite-label>
+          </calcite-block>
           <calcite-block heading="Report heading (optional)">
             <p class="help-text">These text headings apply to reports until changed or the page is reloaded; they are not saved.</p>
             <calcite-label>

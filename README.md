@@ -15,7 +15,7 @@ or emergency-response system.
 - ArcGIS user OAuth sign-in and sign-out
 - Private hosted feature service publishing for authorized signed-in users
 - Dark/light accessible theme modes
-- Browser print-to-PDF pattern report and partial selected-incident summaries
+- Browser print-to-PDF pattern report, partial selected-incident summaries, and partial location-text profiles
 - In-app help
 - Complete portal working-set loading with field mapping, sublayer selection, and paged feature transfer
 - Local mapped-field quality summaries for applied rows, with missing and invalid counts
@@ -51,7 +51,9 @@ options; hulls, aoristic, search and near-repeat results are not included. Parti
 summaries export 1–100 selected records with limited fields and a capped list of
 other records with matching location text; text matches do not verify a place
 or relationship. Maps, photos, people and vehicle details, and other related-record
-analysis are omitted. Optional agency, analyst, and handling headings are not saved.
+analysis are omitted. The partial location-text profile summarizes matching applied
+text values, UTC hours, and offense labels; text does not verify a place. Optional
+agency, analyst, and handling headings are not saved.
 
 ## Local setup
 

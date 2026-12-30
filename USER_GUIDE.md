@@ -287,7 +287,7 @@ Matches are descriptive and do not infer intent or guilt.
 
 Open **Report** on the right rail and choose a report type, then select **Export
 PDF report**. Allow popups; the browser print dialog can save or print the report.
-Both report types identify the applied date scope, weekday, time, crime and text filters,
+All report types identify the applied date scope, weekday, time, crime and text filters,
 the browser time-zone identifier captured when filters were applied (or note when
 it was not reported), incident count, creation time, and source, including the item ID and sublayer for a portal
 layer. Optional agency, analyst, and handling headings apply to reports until
@@ -308,18 +308,35 @@ applied feature table before exporting. Changing the working set clears the
 selection. Each summary contains a limited set of incident fields; missing values
 are labeled rather than interpreted as zero. It also counts other applied
 records with matching location text, showing the first 10 in working-set order.
-The comparison ignores case and repeated whitespace but does not verify an
+The comparison trims and collapses whitespace and uses JavaScript lowercase, not
+full Unicode case folding. It does not verify an
 address, physical location, or relationship. Missing location text cannot be
 matched. Maps, photos, people and vehicle details, other related-record analysis,
 and unlisted fields are not included. Verify source records independently; the
 summaries are not complete case reports.
 
+For **Location text profile (partial)**, enter the complete location text in the
+report pane. The report groups applied rows by trimmed, whitespace-collapsed text
+using JavaScript lowercase, not full Unicode case folding. It shows matching counts,
+share of nonblank location rows, rank and ties, 24 UTC-hour bins, missing or invalid
+timestamps, and up to 20 case-sensitive trimmed offense labels, with a cutoff-tie
+notice where relevant. It requires mapped location and incident date fields; offense
+counts require a mapped offense field. Blank or unmatched requests are rejected.
+Limits are 10,000 rows, 500 UTF-16 units for the request, 50,000 per location value,
+1,000 per nonblank matching offense value, and 4,000,000 combined units separately
+for location text and matching offense text. Exceeding a limit produces an error
+rather than a partial result. Source normalization and filters can hide missing or
+invalid dates, and source coverage is not verified. Matching text does not establish
+an address or place; counts are not rates or causal findings. This is not a complete
+location profile or a vendor-equivalent report.
+
 The vendor's [public report descriptions](https://bairsystems.ai/reports) list
 six report types. The partial incident summaries overlap only part of its Case
-summary; they do not include its full case content. Crime Series Bulletin,
-CompStat summary, Location profile, Staffing brief, and The briefing are not
-implemented as those reports. The Pattern report is a separate prototype, not
-a claim of vendor equivalence.
+summary; they do not include its full case content. The location-text profile is
+also partial and does not implement the complete Location profile. Crime Series
+Bulletin, CompStat summary, Staffing brief, and The briefing are not implemented
+as those reports. The Pattern report is a separate prototype, not a claim of
+vendor equivalence.
 
 ## Load a portal layer
 

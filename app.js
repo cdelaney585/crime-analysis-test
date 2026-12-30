@@ -16,6 +16,7 @@ import { initializeProximitySearch } from "./proximity-search.js";
 import { initializeConvexHull } from "./convex-hull.js";
 import { initializeFrequencyTable } from "./frequency-table.js";
 import { localTimeRange, matchesLocalTime } from "./local-time-filter.js";
+import { localLocationTextProfile, normalizeLocationText } from "./local-location-profile.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -1414,11 +1415,9 @@ function selectedReportRecords() {
 
 function renderIncidentSummaries(records, scope) {
   const printable = (value) => value == null || String(value).trim() === "" ? "Not available" : String(value);
-  const locationKey = (value) => typeof value === "string"
-    ? value.trim().replace(/\s+/g, " ").toLowerCase() : "";
   const locations = new Map();
   for (const record of scope) {
-    const key = locationKey(record.location);
+    const key = normalizeLocationText(record.location);
     if (!key) continue;
     if (!locations.has(key)) locations.set(key, []);
     locations.get(key).push(record);
@@ -1442,7 +1441,7 @@ function renderIncidentSummaries(records, scope) {
       ];
       const rows = fields.map(([label, value]) =>
         `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(printable(value))}</td></tr>`).join("");
-      const key = locationKey(record.location);
+      const key = normalizeLocationText(record.location);
       const matches = key ? locations.get(key) : null;
       let related;
       if (!matches) {
@@ -1455,7 +1454,7 @@ function renderIncidentSummaries(records, scope) {
           if (shown.length === 10) break;
         }
         related = `<p>${otherCount} other applied records have matching location text. ` +
-          `Showing ${shown.length} in working-set order. Matching ignores case and repeated whitespace; ` +
+          `Showing ${shown.length} in working-set order. Matching uses JavaScript lowercase and normalizes whitespace, not full Unicode case folding; ` +
           `it does not verify an address, physical location, or relationship.</p>` +
           (shown.length ? `<table><caption>Other records with matching location text</caption>` +
             `<thead><tr><th scope="col">Incident ID</th><th scope="col">Working-set ID</th>` +
@@ -1471,13 +1470,58 @@ function renderIncidentSummaries(records, scope) {
     }).join("");
 }
 
+function renderLocationTextProfile(profile, mapping) {
+  const { summary, incident_hours: hours, offenses } = profile;
+  const percentage = (summary.share_of_nonblank_locations * 100).toLocaleString(undefined, {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
+  const hourRows = hours.bins.map(({ hour, count }) =>
+    `<tr><th scope="row">${String(hour).padStart(2, "0")}:00</th><td>${escapeHtml(count)}</td></tr>`).join("");
+  const offenseSection = offenses.available
+    ? `<p>${escapeHtml(offenses.nonblank_records)} matching records have a nonblank offense; ` +
+      `${escapeHtml(offenses.missing_records)} are missing. Showing ${escapeHtml(offenses.displayed_groups)} ` +
+      `of ${escapeHtml(offenses.groups.length)} groups; undisplayed groups account for ${escapeHtml(offenses.other_records)} records.` +
+      `${offenses.cutoff_tie ? " A tie spans the display cutoff." : ""}</p>` +
+      `<table class="location-profile-table"><caption>Offense descriptions among matching records</caption>` +
+      `<thead><tr><th scope="col">Offense text</th><th scope="col">Records</th></tr></thead><tbody>` +
+      offenses.groups.slice(0, offenses.display_limit).map(({ value, count }) =>
+        `<tr><th scope="row">${escapeHtml(value)}</th><td>${escapeHtml(count)}</td></tr>`).join("") +
+      `</tbody></table>`
+    : "<p>Offense descriptions are unavailable because no offense field is mapped.</p>";
+  return `<section><h2>Location text profile (partial)</h2>` +
+    `<p>Requested location text: ${escapeHtml(profile.requested_text)}. Mapped location field: ${escapeHtml(mapping.location)}; ` +
+    `mapped incident date field: ${escapeHtml(mapping.incidentDate)}; mapped offense field: ${escapeHtml(mapping.offense || "Not mapped")}.</p>` +
+    `<p>${escapeHtml(summary.matching_records)} of ${escapeHtml(summary.nonblank_locations)} nonblank location-text records match ` +
+    `(${escapeHtml(percentage)}%, rounded to two decimals). ${escapeHtml(summary.missing_locations)} of ` +
+    `${escapeHtml(summary.total_records)} applied records have missing or blank location text. ` +
+    `Rank: ${escapeHtml(summary.rank)} of ${escapeHtml(summary.distinct_groups)} distinct text groups; ` +
+    `${escapeHtml(summary.tied_groups)} ${summary.tied_groups === 1 ? "group has" : "groups have"} the same count, including this one.</p>` +
+    `<p>UTC timestamps among matching records: ${escapeHtml(hours.valid_records)} valid, ` +
+    `${escapeHtml(hours.missing_timestamps)} missing or blank, ${escapeHtml(hours.invalid_timestamps)} invalid.</p>` +
+    `<table class="location-profile-table"><caption>Matching incident timestamps by UTC hour</caption>` +
+    `<thead><tr><th scope="col">UTC hour</th><th scope="col">Records</th></tr></thead><tbody>${hourRows}</tbody></table>` +
+    offenseSection + `<p>${escapeHtml(profile.method)}</p><p>${escapeHtml(profile.limitations)}</p></section>`;
+}
+
 function exportPdfReport() {
   if (workingStatus !== "ready" || !appliedFilters) return;
   const reportType = $("report-type").value;
   let selectedRecords = null;
+  let locationProfile = null;
   if (reportType === "incidents") {
     try {
       selectedRecords = selectedReportRecords();
+    } catch (error) {
+      showAlert(error.message, "warning");
+      return;
+    }
+  } else if (reportType === "location-text-profile") {
+    try {
+      const snapshot = window.crimeAnalysisDataFoundation.getSnapshot();
+      locationProfile = {
+        profile: localLocationTextProfile(snapshot, $("report-location-text").value),
+        mapping: snapshot.mapping
+      };
     } catch (error) {
       showAlert(error.message, "warning");
       return;
@@ -1499,7 +1543,8 @@ function exportPdfReport() {
   const patternText = Array.from($("pattern-list").children, (card) =>
     `${card.querySelector("strong").textContent}: ${card.lastChild.textContent}`
   ).join("\n") || "No patterns detected.";
-  const title = selectedRecords ? "Selected Incident Summaries (partial)" : "Pattern Report";
+  const title = selectedRecords ? "Selected Incident Summaries (partial)" :
+    locationProfile ? "Location Text Profile (partial)" : "Pattern Report";
   const headingFields = [
     ["Agency", $("report-agency").value],
     ["Analyst", $("report-analyst").value],
@@ -1507,6 +1552,7 @@ function exportPdfReport() {
   ].filter(([, value]) => typeof value === "string" && value.trim())
     .map(([label, value]) => `<strong>${escapeHtml(label)}:</strong> ${escapeHtml(value.trim())}<br>`).join("");
   const reportContent = selectedRecords ? renderIncidentSummaries(selectedRecords, appliedRecords) :
+    locationProfile ? renderLocationTextProfile(locationProfile.profile, locationProfile.mapping) :
     `<h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>` +
     renderTemporalReport(getTemporalReport()) +
     renderTemporalReport(getLocalTemporalReport(), "Local temporal profile", 366) +
@@ -1543,6 +1589,8 @@ function exportPdfReport() {
     table{border-collapse:collapse;margin:12px 0} th,td{border:1px solid #999;padding:4px;text-align:right}
     caption{text-align:left;font-weight:bold}.hourly{font-size:8px}.hourly th,.hourly td{padding:2px}
     .incident-summary th,.incident-summary td{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+    .location-profile-table th,.location-profile-table td{overflow-wrap:anywhere}
+    .location-profile-table th:first-child{text-align:left}
     @media print{.incident-summary:not(:last-of-type){break-after:page}}
   </style></head><body><h1>Crime Analysis Workbench — ${escapeHtml(title)}</h1>
   <div class="meta">${headingFields}<strong>Created (UTC):</strong> ${escapeHtml(new Date().toISOString())}<br><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Weekday:</strong> ${escapeHtml(weekday)} (browser-local time, including daylight-saving changes; each incident's local calendar day)<br><strong>Time of day:</strong> ${escapeHtml(time)} (browser-local)<br><strong>Browser time zone at filter application:</strong> ${escapeHtml(appliedFilters.browserTimeZone)}<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br>${selectedRecords ? `<strong>Selected incidents:</strong> ${selectedRecords.length}<br>` : ""}<strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(appliedExcludedMissingDate)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
@@ -1585,6 +1633,9 @@ async function initializeApp() {
     getFilteredRecords: () => appliedRecords.map((record) => ({ ...record })),
     getMapping: () => (mappingState ? { ...mappingState.mappings } : {})
   });
+  if ($("report-location-option") && $("report-location-text")) {
+    $("report-location-option").disabled = false;
+  }
   const temporalWorkflow = initializeTemporalWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,

@@ -246,6 +246,14 @@ class FoundationRegressionTests(unittest.TestCase):
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
         source, replacements = re.subn(
+            r'\s*<calcite-block heading="Location text for partial profile" collapsible>.*?</calcite-block>',
+            "", source, count=1, flags=re.DOTALL)
+        self.assertEqual(replacements, 1)
+        source, replacements = re.subn(
+            r'\s*<calcite-option id="report-location-option"[^>]*></calcite-option>',
+            "", source, count=1)
+        self.assertEqual(replacements, 1)
+        source, replacements = re.subn(
             r'\s*<calcite-label>Exclude literal terms \(optional; one per line\).*?</calcite-label>',
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
@@ -260,6 +268,7 @@ class FoundationRegressionTests(unittest.TestCase):
         result = self.page.evaluate("""() => ({
           groupControl: !!document.getElementById('grouped-before-after-field'),
           summaryControl: !!document.getElementById('local-data-summary-run'),
+          profileControl: !!document.getElementById('report-location-option'),
           excludeControl: !!document.getElementById('local-lexicon-exclude'),
           searchEnabled: !document.getElementById('local-lexicon-run').disabled,
           count: Number(document.getElementById('incident-count').textContent),
@@ -267,6 +276,7 @@ class FoundationRegressionTests(unittest.TestCase):
         })""")
         self.assertFalse(result["groupControl"])
         self.assertFalse(result["summaryControl"])
+        self.assertFalse(result["profileControl"])
         self.assertFalse(result["excludeControl"])
         self.assertTrue(result["searchEnabled"])
         self.assertGreater(result["records"], 0)
@@ -279,6 +289,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate("""() =>
           document.getElementById('grouped-before-after-run').hasAttribute('disabled') &&
           document.getElementById('local-data-summary-run').hasAttribute('disabled') &&
+          document.getElementById('report-location-option').hasAttribute('disabled') &&
           document.getElementById('local-lexicon-run').hasAttribute('disabled')"""))
 
     def test_local_field_summary_uses_portal_mapping_and_clears_on_filter(self):
@@ -2014,6 +2025,89 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("0 other applied records", result["initial"][2]["text"])
         self.assertIn("5 other applied records", result["filtered"])
         self.assertEqual(result["images"], 0)
+
+    def test_partial_location_profile_uses_applied_portal_rows_and_escapes_text(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""() => {
+          const Service = window.mockServiceClass;
+          window.mockServiceClass = class extends Service {
+            constructor() {
+              super();
+              this.fields.push({name:'location', type:'string'}, {name:'offense', type:'string'});
+            }
+            async queryObjectIds() { return fixture.map(feature => feature.attributes.OID); }
+            async queryFeatureCount() { return fixture.length; }
+          };
+          const template = fixture[0];
+          const locations = ['<img src=x>', ' <IMG  SRC=X> ', '<img src=x>',
+            'Other', 'other', 'OTHER', 'third', 'third', ' '];
+          fixture = locations.map((location, index) => ({
+            ...template, attributes: {...template.attributes, OID:index + 1, location,
+              offense:index === 0 ? '<script>alert(1)</script>' : 'Theft',
+              crime_type:[0,2,3,4,5].includes(index) ? 'A' : 'B',
+              incident_date:index === 2 ? null :
+                Date.parse(index === 0 ? '2024-01-01T22:15:00Z' :
+                  index === 1 ? '2024-01-02T02:15:00Z' : '2024-01-01T12:00:00Z')}
+          }));
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+        }""")
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        result = self.page.evaluate("""() => {
+          const option = document.getElementById('report-location-option');
+          const input = document.getElementById('report-location-text');
+          document.getElementById('report-type').value = 'location-text-profile';
+          input.value = '<img src=x>';
+          let html = '', opens = 0;
+          window.open = () => {
+            opens++;
+            return {document:{write: value => {html = value;}, close(){}}};
+          };
+          const report = () => {
+            document.getElementById('export-pdf').click();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const tables = [...doc.querySelectorAll('.location-profile-table')];
+            return {text:doc.body.textContent, images:doc.querySelectorAll('img,svg').length,
+              hours:Object.fromEntries([...tables[0].querySelectorAll('tbody tr')].map(
+                row => [row.cells[0].textContent, Number(row.cells[1].textContent)])),
+              offenses:[...tables[1].querySelectorAll('tbody tr')].map(
+                row => [row.cells[0].textContent, Number(row.cells[1].textContent)])};
+          };
+          document.getElementById('text-filter').value = 'unapplied text';
+          const initial = report();
+          document.getElementById('text-filter').value = '';
+          document.getElementById('crime-filter').value = 'A';
+          document.getElementById('apply-filter').click();
+          const filtered = report();
+          input.value = 'not present';
+          document.getElementById('export-pdf').click();
+          const noMatch = document.getElementById('alert-message').textContent;
+          input.value = ' ';
+          document.getElementById('export-pdf').click();
+          const blank = document.getElementById('alert-message').textContent;
+          return {enabled:!option.disabled, initial, filtered, noMatch, blank, opens};
+        }""")
+        self.assertTrue(result["enabled"])
+        initial = result["initial"]
+        self.assertIn("Location Text Profile (partial)", initial["text"])
+        self.assertIn("3 of 8 nonblank location-text records match (37.50%", initial["text"])
+        self.assertIn("Rank: 1 of 3 distinct text groups; 2 groups have", initial["text"])
+        self.assertIn("2 valid, 1 missing or blank, 0 invalid", initial["text"])
+        self.assertIn("not a verified address", initial["text"])
+        self.assertIn("Item ID: mock", initial["text"])
+        self.assertNotIn("unapplied text", initial["text"])
+        self.assertEqual(initial["hours"]["22:00"], 1)
+        self.assertEqual(initial["hours"]["02:00"], 1)
+        self.assertEqual(sum(initial["hours"].values()), 2)
+        self.assertIn(["<script>alert(1)</script>", 1], initial["offenses"])
+        self.assertEqual(initial["images"], 0)
+        self.assertIn("2 of 5 nonblank location-text records match (40.00%", result["filtered"]["text"])
+        self.assertIn("Rank: 2 of 2 distinct text groups; 1 group has", result["filtered"]["text"])
+        self.assertEqual(sum(result["filtered"]["hours"].values()), 1)
+        self.assertIn("No applied records match", result["noMatch"])
+        self.assertIn("nonblank", result["blank"])
+        self.assertEqual(result["opens"], 2)
 
     def test_signout_invalidates_and_restores_synthetic(self):
         self.install_service()
