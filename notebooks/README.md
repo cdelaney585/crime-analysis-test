@@ -4,7 +4,7 @@ These notebooks contain synthetic-data analysis methods. The temporal profile,
 80/20 concentration, descriptive statistics, narrative search, and aoristic
 prototypes have been published as owner-private ArcGIS Online web tools and tested
 with synthetic fixtures, as has a configured copy of the near-repeat Notebook.
-The square-grid, spatial-proximity, before/after count, response-time,
+The square-grid, spatial-proximity, asserted-link graph, before/after count, response-time,
 CAD-workload, and weighted-displacement Notebooks are local, unpublished prototypes; they are
 not yet integrated into the app.
 
@@ -18,6 +18,7 @@ not yet integrated into the app.
 | `concentration_80_20.ipynb` | Synthetic records and explicit group attribute | `concentration_json` (String) |
 | `spatial_grid_aggregation.ipynb` | Projected-meter synthetic points, cell size, grid origin | `aggregation_json` (String) |
 | `spatial_proximity.ipynb` | Synthetic incident and reference points on a caller-asserted projected-meter plane; distance and match limit | `proximity_json` (String) |
+| `link_graph.ipynb` | Synthetic nodes and caller-asserted links with source-record IDs | `result_json` (String) |
 | `before_after_counts.ipynb` | Synthetic records, group field, equal-duration UTC periods, declared observation coverage | `result_json` (String) |
 | `response_time_summary.ipynb` | Synthetic call-received, first-dispatch, and first-arrival timestamps | `result_json` (String) |
 | `cad_workload.ipynb` | Synthetic unit assignments, exact group labels, assigned and cleared timestamps | `result_json` (String) |
@@ -58,6 +59,10 @@ reference points using planar Euclidean distances, not geodesic or travel
 distances. It does not verify or transform the caller-asserted coordinate system.
 Membership uses exact decimal arithmetic; reported floating-point distances
 must not be used to reconstruct boundary membership or ordering.
+The asserted-link graph prototype describes only caller-supplied synthetic
+nodes and links, preserving each source-record ID without verifying it. IDs
+alone do not identify a source layer or provide a navigable source link. It
+does not resolve identity or infer relationships, guilt, causation, or risk.
 The response-time prototype reports descriptive elapsed intervals and separately
 counts missing, invalid, negative, and over-seven-day values. The caller must
 select and deduplicate events; no operational performance claim is implied.
@@ -81,6 +86,7 @@ python -m unittest discover -s tests -p test_narrative_search.py -v
 python -m unittest discover -s tests -p test_concentration_80_20.py -v
 python -m unittest discover -s tests -p test_spatial_grid_aggregation.py -v
 python -m unittest discover -s tests -p test_spatial_proximity.py -v
+python -m unittest discover -s tests -p test_link_graph.py -v
 python -m unittest discover -s tests -p test_before_after_counts.py -v
 python -m unittest discover -s tests -p test_response_time_summary.py -v
 python -m unittest discover -s tests -p test_cad_workload.py -v
