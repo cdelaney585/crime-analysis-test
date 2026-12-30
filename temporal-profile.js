@@ -1,4 +1,6 @@
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|([+-])(\d{2}):(\d{2}))$/;
+const PYTHON_WHITESPACE = /^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/;
 
 function timestampForTool(value) {
   if (value == null || value === "") return null;
@@ -77,4 +79,65 @@ export function parseTemporalProfile(value, expectedTotal, expectedOffset) {
     throw new Error("The temporal web tool returned daily counts that do not match its summary.");
   }
   return result;
+}
+
+function localTimestamp(value, offsetMinutes) {
+  const match = TIMESTAMP.exec(value);
+  if (!match) return null;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, fraction,
+    zone, sign, zoneHourText, zoneMinuteText] = match;
+  const [year, month, day, hour, minute, second] =
+    [yearText, monthText, dayText, hourText, minuteText, secondText].map(Number);
+  const zoneHour = Number(zoneHourText || 0);
+  const zoneMinute = Number(zoneMinuteText || 0);
+  if (year < 1 || month < 1 || month > 12 || day < 1 ||
+      hour > 23 || minute > 59 || second > 59 ||
+      zoneHour > 14 || zoneMinute > 59 || (zoneHour === 14 && zoneMinute)) return null;
+
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, Number((fraction || "").padEnd(3, "0").slice(0, 3)));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day) return null;
+  const zoneMinutes = zone === "Z" ? 0 : (sign === "-" ? -1 : 1) * (zoneHour * 60 + zoneMinute);
+  const utcTime = date.getTime() - zoneMinutes * 60000;
+  const utcYear = new Date(utcTime).getUTCFullYear();
+  const local = new Date(utcTime + offsetMinutes * 60000);
+  if (utcYear < 1 || utcYear > 9999 || local.getUTCFullYear() < 1 || local.getUTCFullYear() > 9999) {
+    return null;
+  }
+  return local;
+}
+
+export function reconcileTemporalProfile(profile, incidentsJson, offsetMinutes) {
+  const records = JSON.parse(incidentsJson);
+  const counts = Array(168).fill(0);
+  const daily = new Map();
+  let valid = 0;
+  let missing = 0;
+  let invalid = 0;
+  for (const record of records) {
+    const value = record.timestamp;
+    if (value == null || (typeof value === "string" && PYTHON_WHITESPACE.test(value))) {
+      missing++;
+      continue;
+    }
+    const date = typeof value === "string" ? localTimestamp(value, offsetMinutes) : null;
+    if (!date) {
+      invalid++;
+      continue;
+    }
+    counts[((date.getUTCDay() + 6) % 7) * 24 + date.getUTCHours()]++;
+    const day = date.toISOString().slice(0, 10);
+    daily.set(day, (daily.get(day) || 0) + 1);
+    valid++;
+  }
+  const summary = profile.summary;
+  if (summary.valid_records !== valid || summary.missing_timestamps !== missing ||
+      summary.invalid_records !== invalid ||
+      profile.counts.some((bin, index) => bin.count !== counts[index]) ||
+      profile.daily_counts.length !== daily.size ||
+      profile.daily_counts.some((bin) => daily.get(bin.date) !== bin.count)) {
+    throw new Error("The temporal web tool returned results that do not match the submitted timestamps.");
+  }
 }

@@ -7,6 +7,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 from notebooks.narrative_search import narrative_search
+from notebooks.temporal_profile import temporal_profile
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -224,6 +225,66 @@ class WebToolTests(unittest.TestCase):
         }""")
         self.assertEqual(result, [])
 
+    def test_temporal_reconciliation_checks_bins_and_timestamp_edges(self):
+        records = [{"timestamp": value} for value in [
+            "2024-02-29T23:30:00+01:00", "2024-03-01T01:15:00.123456+02:00",
+            "2024-03-01T00:00:00Z", "2000-02-29T00:00:00-14:00",
+            "0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-14:00",
+            "2024-02-30T00:00:00Z", "2024-01-01T00:00:00+14:01",
+            "2024-01-01T24:00:00Z", None, "\u0085", "\ufeff",
+        ]]
+        incidents_json = json.dumps(records)
+        for offset in (-840, 0, 60, 840):
+            profile = temporal_profile(incidents_json, offset)
+            if offset == 60:
+                self.assertEqual(
+                    [(row["date"], row["count"]) for row in profile["daily_counts"]],
+                    [("2000-02-29", 1), ("2024-02-29", 1), ("2024-03-01", 2)],
+                )
+                self.assertEqual(profile["summary"]["valid_records"], 4)
+                self.assertEqual(profile["summary"]["missing_timestamps"], 2)
+                self.assertEqual(profile["summary"]["invalid_records"], 6)
+            outcomes = self.page.evaluate("""async ({profile, incidentsJson, offset}) => {
+              const api = await import('/temporal-profile.js');
+              const count = JSON.parse(incidentsJson).length;
+              const verify = candidate => {
+                try {
+                  const parsed = api.parseTemporalProfile(JSON.stringify(candidate), count, offset);
+                  api.reconcileTemporalProfile(parsed, incidentsJson, offset);
+                  return 'accepted';
+                } catch (error) { return error.message; }
+              };
+              const changedHour = structuredClone(profile);
+              const first = changedHour.counts.findIndex(bin => bin.count > 0);
+              changedHour.counts[first].count--;
+              changedHour.counts[(first + 1) % 168].count++;
+              const changedDate = structuredClone(profile);
+              changedDate.daily_counts[0].date = '0001-01-01';
+              const changedSummary = structuredClone(profile);
+              changedSummary.summary.missing_timestamps--;
+              changedSummary.summary.invalid_records++;
+              return [verify(profile), verify(changedHour), verify(changedDate), verify(changedSummary)];
+            }""", {"profile": profile, "incidentsJson": incidents_json, "offset": offset})
+            self.assertEqual(outcomes[0], "accepted")
+            for error in outcomes[1:]:
+                self.assertIn("do not match the submitted timestamps", error)
+
+    def test_temporal_reconciliation_handles_representable_year_boundaries(self):
+        records = [{"timestamp": value} for value in [
+            "0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z",
+            "0099-12-31T23:59:59.999999Z", "0100-01-01T00:00:00Z",
+        ]]
+        incidents_json = json.dumps(records)
+        for offset in (-840, 0, 840):
+            profile = temporal_profile(incidents_json, offset)
+            result = self.page.evaluate("""async ({profile, incidentsJson, offset}) => {
+              const api = await import('/temporal-profile.js');
+              const parsed = api.parseTemporalProfile(JSON.stringify(profile), 4, offset);
+              api.reconcileTemporalProfile(parsed, incidentsJson, offset);
+              return parsed.summary.valid_records;
+            }""", {"profile": profile, "incidentsJson": incidents_json, "offset": offset})
+            self.assertEqual(result, 4 if offset == 0 else 3)
+
     def test_temporal_workflow_runs_and_discards_stale_results(self):
         self.page.evaluate("""async () => {
           document.body.innerHTML = `
@@ -237,6 +298,7 @@ class WebToolTests(unittest.TestCase):
           const profile = {timezone_offset_minutes: 0, counts, daily_counts: [{date: '2024-01-01', count: 1}], summary: {
             total_records: 1, valid_records: 1, missing_timestamps: 0, invalid_records: 0
           }};
+          window.outputProfile = profile;
           window.testSnapshot = {revision: 1, status: 'ready', source: 'synthetic', sourceLabel: 'synthetic', records: [
             {incident_date: '2024-01-01T00:00:00Z'}
           ]};
@@ -249,7 +311,7 @@ class WebToolTests(unittest.TestCase):
               if (window.holdJob) await new Promise(resolve => {window.releaseJob = resolve;});
               return this;
             },
-            async fetchResultData() { return {value: JSON.stringify(profile)}; }
+            async fetchResultData() { return {value: JSON.stringify(window.outputProfile)}; }
           };
           window.temporalWorkflow = initializeTemporalWorkflow({
             getSnapshot: () => window.testSnapshot,
@@ -263,6 +325,13 @@ class WebToolTests(unittest.TestCase):
             timeline: document.querySelector('#timeline')
           });
         }""")
+        self.page.evaluate("window.outputProfile.counts[0].count = 0; window.outputProfile.counts[1].count = 1")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('failed')")
+        self.assertIn("do not match the submitted timestamps", self.page.locator("#status").inner_text())
+        self.assertEqual(self.page.locator("#grid tbody td").count(), 0)
+        self.assertIsNone(self.page.evaluate("window.temporalWorkflow.getReport()"))
+        self.page.evaluate("window.outputProfile.counts[0].count = 1; window.outputProfile.counts[1].count = 0")
         self.page.locator("#run").click()
         self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
         self.assertEqual(self.page.locator("#grid tbody td").count(), 168)

@@ -1,5 +1,5 @@
 import { runWebTool, validateWebToolUrl } from "./web-tool.js";
-import { parseTemporalProfile, temporalParameters } from "./temporal-profile.js";
+import { parseTemporalProfile, reconcileTemporalProfile, temporalParameters } from "./temporal-profile.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -182,6 +182,7 @@ export function initializeTemporalWorkflow({
       const profile = parseTemporalProfile(
         result.outputs.profile_json, snapshot.records.length, parameters.timezone_offset_minutes
       );
+      reconcileTemporalProfile(profile, parameters.incidents_json, parameters.timezone_offset_minutes);
       renderGrid(grid, profile);
       renderTimeline(timeline, profile);
       summary.textContent = `${profile.summary.valid_records.toLocaleString()} valid; ` +

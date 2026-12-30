@@ -75,6 +75,8 @@ weekday/hour table uses that offset for every incident; it does not account for
 daylight-saving changes. Its daily timeline lists only dates with incidents.
 Applying filters, changing the source, or editing the UTC offset clears the result.
 Only timestamps are sent to the configured tool.
+The app independently checks the returned hourly and daily counts and missing
+or invalid totals against those submitted timestamps before displaying them.
 
 The **80/20 group concentration** prototype also uses an owner-private web tool
 and consumes credits. Other users need authorized access and the run-web-tools
