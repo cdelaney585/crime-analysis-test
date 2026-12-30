@@ -69,9 +69,14 @@ select and deduplicate events; no operational performance claim is implied.
 The CAD-workload prototype summarizes assignment counts and valid elapsed
 seconds per exact group. Overlapping assignments are summed, not deduplicated;
 these totals do not establish staffing, availability, or coverage.
-The weighted-displacement difference prototype uses a cited single-comparison
-variant, assumes that the comparison's absolute change is appropriate for both
-other areas, and does not compute significance or prove causation.
+The weighted-displacement difference prototype uses the single-comparison
+variant described by [Wheeler and Ratcliffe](https://doi.org/10.1186/s40163-018-0085-5):
+the comparison's absolute change is subtracted from each of the other two
+changes. It assumes that comparison is appropriate for both areas and does not
+compute significance or prove causation. The separate
+[ArcGIS Pro tool](https://doc.arcgis.com/en/arcgis-solutions/latest/reference/weighted-displacement-difference-tool-reference.htm)
+also uses a control displacement area and reports inferential statistics and
+control suitability; this prototype does not implement that workflow.
 The experimental browser calculation in `../local-weighted-displacement.js`
 reconciles with that prototype on synthetic counts; it is not integrated into
 the app or deployed by the allowlisted Pages workflow. It does not derive area
