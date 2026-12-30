@@ -588,15 +588,27 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("document.getElementById('local-temporal-run').click()")
         self.assertIn("2 valid; 0 missing and 0 invalid",
                       self.page.locator("#local-temporal-summary").inner_text())
+        self.page.evaluate("""() => {
+          const interval = document.getElementById('local-temporal-interval');
+          interval.value = 'month';
+          interval.dispatchEvent(new CustomEvent('calciteSelectChange', {bubbles:true}));
+        }""")
+        self.assertEqual(self.page.locator("#local-temporal-grid tbody td").count(), 0)
+        self.page.evaluate("""() => {
+          document.getElementById('local-temporal-run').click();
+          document.getElementById('export-pdf').click();
+        }""")
+        self.assertIn("Counts by month", self.page.evaluate("window.reportHtml"))
 
     def test_local_temporal_report_limits_daily_rows_without_losing_grid_counts(self):
         result = self.page.evaluate("""async () => {
-          const {localTemporalProfile} = await import('/temporal-profile.js');
+          const {localTemporalProfile, localTemporalIntervals} = await import('/temporal-profile.js');
           const records = Array.from({length: 400}, (_, i) =>
             ({incident_date: new Date(Date.UTC(2020, 0, 1 + i)).toISOString()}));
           const profile = localTemporalProfile(records, 0);
           const html = window.testFoundation.renderTemporalReport({
-            profile, sourceLabel: 'Fixture', mappedField: 'date', createdAt: 'test'
+            profile, periods: localTemporalIntervals(profile, 'hour'),
+            sourceLabel: 'Fixture', mappedField: 'date', createdAt: 'test'
           }, 'Local temporal profile', 366);
           const doc = new DOMParser().parseFromString(html, 'text/html');
           return {
@@ -606,7 +618,8 @@ class FoundationRegressionTests(unittest.TestCase):
               .reduce((sum, cell) => sum + Number(cell.textContent), 0)
           };
         }""")
-        self.assertIn("first 366 of 400 dates", result["caption"])
+        self.assertIn("Counts by hour", result["caption"])
+        self.assertIn("first 366 of 400 periods", result["caption"])
         self.assertEqual(result["days"], 366)
         self.assertEqual(result["total"], 400)
 

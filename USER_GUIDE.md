@@ -82,10 +82,12 @@ The **Local temporal profile** counts incident timestamps in the complete
 applied synthetic or portal working set of up to 10,000 records. It uses a
 fixed UTC offset, not daylight-saving rules, and counts missing and invalid
 timestamps separately. All records contribute to the totals; valid timestamps
-contribute to the 168 weekday/hour bins. The daily table shows the earliest 366 dates with incidents; later dates
-are omitted from that table but still counted in the grid. It analyzes recorded
-timestamps, not uncertain incident time spans. Changing the working set or
-offset clears the result. Verify the incident-date mapping under **Data**.
+contribute to the 168 weekday/hour bins. Choose hour, day, week, month, quarter,
+or year for the timeline. Weeks start Monday; periods without incidents are
+omitted. The table shows the earliest 366 populated periods; later periods
+remain counted in the grid. It analyzes recorded timestamps, not uncertain
+incident time spans. Changing the working set, offset, or interval clears the
+result. Verify the incident-date mapping under **Data**.
 
 The **Temporal profile (synthetic Notebook)** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users

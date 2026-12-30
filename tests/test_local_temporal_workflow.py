@@ -41,7 +41,11 @@ class LocalTemporalWorkflowTests(unittest.TestCase):
         self.page = self.browser.new_page()
         self.page.goto(f"http://127.0.0.1:{self.server.server_port}/tests/test_local_temporal_workflow.py")
         self.page.evaluate("""async () => {
-          document.body.innerHTML = `<input id="offset" value="-60"><button id="run">Run</button>
+          document.body.innerHTML = `<input id="offset" value="-60"><select id="interval">
+            <option value="hour">Hour</option><option value="day" selected>Day</option>
+            <option value="week">Week</option><option value="month">Month</option>
+            <option value="quarter">Quarter</option><option value="year">Year</option>
+          </select><button id="run">Run</button>
             <p id="status"></p><p id="summary"></p><div id="grid"></div><div id="timeline"></div>`;
           window.snapshot = {status: 'ready', revision: 1, sourceLabel: 'Fixture',
             mapping: {incidentDate:'event_date'}, records: [
@@ -54,6 +58,7 @@ class LocalTemporalWorkflowTests(unittest.TestCase):
           const {initializeLocalTemporalWorkflow} = await import('/local-temporal-workflow.js');
           window.workflow = initializeLocalTemporalWorkflow({
             getSnapshot: () => window.snapshot, offsetInput: document.querySelector('#offset'),
+            intervalInput: document.querySelector('#interval'),
             runButton: document.querySelector('#run'), status: document.querySelector('#status'),
             summary: document.querySelector('#summary'), grid: document.querySelector('#grid'),
             timeline: document.querySelector('#timeline')
@@ -111,6 +116,34 @@ class LocalTemporalWorkflowTests(unittest.TestCase):
                 for field in ("total_records", "valid_records", "missing_timestamps", "invalid_records"):
                     self.assertEqual(actual["summary"][field], expected["summary"][field])
 
+    def test_calendar_intervals_respect_boundaries_and_invalidate_previous_result(self):
+        self.page.evaluate("""() => {
+          window.snapshot.records = [
+            '2023-12-31T23:30:00Z', '2024-01-01T00:00:00Z',
+            '2024-03-31T23:00:00Z', '2024-04-01T00:00:00Z',
+            '2025-01-01T00:00:00Z'
+          ].map(incident_date => ({incident_date}));
+        }""")
+        self.page.locator("#offset").fill("0")
+        expected = {
+            "hour": ["2023-12-31 23:00\t1", "2024-01-01 00:00\t1",
+                     "2024-03-31 23:00\t1", "2024-04-01 00:00\t1", "2025-01-01 00:00\t1"],
+            "day": ["2023-12-31\t1", "2024-01-01\t1", "2024-03-31\t1",
+                    "2024-04-01\t1", "2025-01-01\t1"],
+            "week": ["2023-12-25\t1", "2024-01-01\t1", "2024-03-25\t1",
+                     "2024-04-01\t1", "2024-12-30\t1"],
+            "month": ["2023-12\t1", "2024-01\t1", "2024-03\t1", "2024-04\t1", "2025-01\t1"],
+            "quarter": ["2023-Q4\t1", "2024-Q1\t2", "2024-Q2\t1", "2025-Q1\t1"],
+            "year": ["2023\t1", "2024\t3", "2025\t1"]
+        }
+        for interval, rows in expected.items():
+            with self.subTest(interval=interval):
+                self.page.locator("#interval").select_option(interval)
+                self.assertIsNone(self.page.evaluate("window.workflow.getReport()"))
+                self.page.locator("#run").click()
+                self.assertEqual(self.page.locator("#timeline tbody tr").all_inner_texts(), rows)
+                self.assertEqual(self.page.evaluate("window.workflow.getReport().interval"), interval)
+
     def test_invalid_scope_mapping_and_offset_are_explicit(self):
         self.page.evaluate("window.snapshot.incomplete = true")
         self.page.locator("#run").click()
@@ -132,7 +165,7 @@ class LocalTemporalWorkflowTests(unittest.TestCase):
         }""")
         self.page.locator("#run").click()
         self.assertEqual(self.page.locator("#timeline tbody tr").count(), 366)
-        self.assertIn("first 366 of 400 dates", self.page.locator("#timeline caption").inner_text())
+        self.assertIn("first 366 of 400 periods", self.page.locator("#timeline caption").inner_text())
         self.assertEqual(self.page.evaluate("""() =>
           window.workflow.getReport().profile.counts.reduce((sum, bin) => sum + bin.count, 0)"""), 400)
         self.page.evaluate("window.snapshot.records = Array(10001).fill({incident_date:null})")

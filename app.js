@@ -1316,6 +1316,7 @@ function useSyntheticDataset() {
 function renderTemporalReport(report, title = "Temporal profile", maxDates = Infinity) {
   if (!report) return `<p>No completed ${escapeHtml(title.toLowerCase())} is included.</p>`;
   const { profile } = report;
+  const periods = report.periods || { label: null, bins: profile.daily_counts };
   const header = Array.from({ length: 24 }, (_, hour) =>
     `<th scope="col">${String(hour).padStart(2, "0")}</th>`).join("");
   const rows = Array.from({ length: 7 }, (_, day) => {
@@ -1323,12 +1324,15 @@ function renderTemporalReport(report, title = "Temporal profile", maxDates = Inf
     return `<tr><th scope="row">${escapeHtml(bins[0].weekday)}</th>` +
       bins.map((bin) => `<td>${escapeHtml(bin.count)}</td>`).join("") + "</tr>";
   }).join("");
-  const dailyRows = profile.daily_counts.slice(0, maxDates).map((bin) =>
+  const dailyRows = periods.bins.slice(0, maxDates).map((bin) =>
     `<tr><th scope="row">${escapeHtml(bin.date)}</th><td>${escapeHtml(bin.count)}</td></tr>`).join("");
-  const truncation = profile.daily_counts.length > maxDates
-    ? `; showing the first ${maxDates} of ${profile.daily_counts.length} dates` : "";
+  const truncation = periods.bins.length > maxDates
+    ? `; showing the first ${maxDates} of ${periods.bins.length} ${periods.label ? "periods" : "dates"}` : "";
+  const caption = periods.label
+    ? `Counts by ${periods.label}; periods without incidents are omitted`
+    : "Daily counts; dates without incidents are omitted";
   const timeline = dailyRows
-    ? `<table><caption>Daily counts; dates without incidents are omitted${escapeHtml(truncation)}</caption><thead><tr><th scope="col">Date</th><th scope="col">Incidents</th></tr></thead><tbody>${dailyRows}</tbody></table>`
+    ? `<table><caption>${escapeHtml(caption + truncation)}</caption><thead><tr><th scope="col">${periods.label ? "Period" : "Date"}</th><th scope="col">Incidents</th></tr></thead><tbody>${dailyRows}</tbody></table>`
     : "<p>No valid timestamps in the applied working set.</p>";
   const summary = profile.summary;
   return `<section><h2>${escapeHtml(title)}</h2>` +
@@ -1540,6 +1544,7 @@ async function initializeApp() {
   const localTemporalWorkflow = initializeLocalTemporalWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     offsetInput: $("local-temporal-offset"),
+    intervalInput: $("local-temporal-interval"),
     runButton: $("local-temporal-run"),
     status: $("local-temporal-status"),
     summary: $("local-temporal-summary"),

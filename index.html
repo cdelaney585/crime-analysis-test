@@ -111,10 +111,21 @@
             <p id="hull-status" class="help-text" aria-live="polite"></p>
           </calcite-block>
           <calcite-block heading="Local temporal profile">
-            <p class="help-text">Count incident timestamps locally in up to 10,000 applied records. Uses a fixed UTC offset without daylight-saving changes. Daily results show at most 366 dates; all valid timestamps contribute to the weekday/hour grid.</p>
+            <p class="help-text">Count incident timestamps locally in up to 10,000 applied records. Uses a fixed UTC offset without daylight-saving changes. The interval table shows at most 366 periods; all valid timestamps contribute to the weekday/hour grid.</p>
             <calcite-label>
               UTC offset in minutes
               <calcite-input id="local-temporal-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
+            </calcite-label>
+            <calcite-label>
+              Timeline interval
+              <calcite-select id="local-temporal-interval">
+                <calcite-option value="hour" label="Hour"></calcite-option>
+                <calcite-option value="day" label="Day" selected></calcite-option>
+                <calcite-option value="week" label="Week (starts Monday)"></calcite-option>
+                <calcite-option value="month" label="Month"></calcite-option>
+                <calcite-option value="quarter" label="Quarter"></calcite-option>
+                <calcite-option value="year" label="Year"></calcite-option>
+              </calcite-select>
             </calcite-label>
             <calcite-button id="local-temporal-run" kind="neutral" width="full">Run local temporal profile</calcite-button>
             <p id="local-temporal-status" class="help-text" aria-live="polite"></p>

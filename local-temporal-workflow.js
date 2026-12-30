@@ -1,9 +1,9 @@
-import { localTemporalProfile } from "./temporal-profile.js";
+import { localTemporalIntervals, localTemporalProfile } from "./temporal-profile.js";
 import { renderGrid, renderTimeline } from "./temporal-workflow.js";
 
-const MAX_DATES_SHOWN = 366;
+const MAX_PERIODS_SHOWN = 366;
 
-export function initializeLocalTemporalWorkflow({ getSnapshot, offsetInput, runButton, status, summary, grid, timeline }) {
+export function initializeLocalTemporalWorkflow({ getSnapshot, offsetInput, intervalInput, runButton, status, summary, grid, timeline }) {
   let report = null;
   const invalidate = () => {
     report = null;
@@ -16,6 +16,7 @@ export function initializeLocalTemporalWorkflow({ getSnapshot, offsetInput, runB
   for (const event of ["input", "change", "calciteInputInput", "calciteInputChange"]) {
     offsetInput.addEventListener(event, invalidate);
   }
+  for (const event of ["change", "calciteSelectChange"]) intervalInput.addEventListener(event, invalidate);
   runButton.addEventListener("click", () => {
     invalidate();
     try {
@@ -29,8 +30,10 @@ export function initializeLocalTemporalWorkflow({ getSnapshot, offsetInput, runB
       const offsetText = String(offsetInput.value ?? "").trim();
       if (!/^-?\d+$/.test(offsetText)) throw new Error("Enter a whole-number UTC offset in minutes.");
       const profile = localTemporalProfile(snapshot.records, Number(offsetText));
+      const interval = intervalInput.value;
+      const periods = localTemporalIntervals(profile, interval);
       renderGrid(grid, profile);
-      renderTimeline(timeline, profile, MAX_DATES_SHOWN);
+      renderTimeline(timeline, { daily_counts: periods.bins }, MAX_PERIODS_SHOWN, periods.label);
       summary.textContent = `${profile.summary.valid_records.toLocaleString()} valid; ` +
         `${profile.summary.missing_timestamps.toLocaleString()} missing and ` +
         `${profile.summary.invalid_records.toLocaleString()} invalid. ` +
@@ -41,6 +44,8 @@ export function initializeLocalTemporalWorkflow({ getSnapshot, offsetInput, runB
         sourceLabel: snapshot.sourceLabel || "Applied working set",
         mappedField: snapshot.mapping.incidentDate,
         createdAt: new Date().toISOString(),
+        interval,
+        periods,
         profile
       };
       status.textContent = "Local temporal profile completed for the applied working set.";
@@ -58,7 +63,8 @@ export function initializeLocalTemporalWorkflow({ getSnapshot, offsetInput, runB
       const offsetText = String(offsetInput.value ?? "").trim();
       return report && current?.status === "ready" && !current.incomplete &&
         current.revision === report.revision && /^-?\d+$/.test(offsetText) &&
-        Number(offsetText) === report.profile.timezone_offset_minutes ? report : null;
+        Number(offsetText) === report.profile.timezone_offset_minutes &&
+        intervalInput.value === report.interval ? report : null;
     }
   };
 }

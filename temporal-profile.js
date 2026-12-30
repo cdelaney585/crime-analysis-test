@@ -113,6 +113,7 @@ function calculateCounts(incidentsJson, offsetMinutes) {
   const records = JSON.parse(incidentsJson);
   const counts = Array(168).fill(0);
   const daily = new Map();
+  const hourly = new Map();
   let valid = 0;
   let missing = 0;
   let invalid = 0;
@@ -130,9 +131,11 @@ function calculateCounts(incidentsJson, offsetMinutes) {
     counts[((date.getUTCDay() + 6) % 7) * 24 + date.getUTCHours()]++;
     const day = date.toISOString().slice(0, 10);
     daily.set(day, (daily.get(day) || 0) + 1);
+    const hour = `${day} ${String(date.getUTCHours()).padStart(2, "0")}:00`;
+    hourly.set(hour, (hourly.get(hour) || 0) + 1);
     valid++;
   }
-  return { counts, daily, valid, missing, invalid };
+  return { counts, daily, hourly, valid, missing, invalid };
 }
 
 export function localTemporalProfile(records, offsetMinutes) {
@@ -154,6 +157,8 @@ export function localTemporalProfile(records, offsetMinutes) {
     })),
     daily_counts: Array.from(result.daily, ([date, count]) => ({ date, count }))
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0),
+    hourly_counts: Array.from(result.hourly, ([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0),
     summary: {
       total_records: records.length,
       valid_records: result.valid,
@@ -161,6 +166,33 @@ export function localTemporalProfile(records, offsetMinutes) {
       invalid_records: result.invalid
     }
   };
+}
+
+export function localTemporalIntervals(profile, interval) {
+  const labels = {
+    hour: "hour", day: "day", week: "week starting Monday",
+    month: "month", quarter: "quarter", year: "year"
+  };
+  if (!Object.hasOwn(labels, interval)) throw new Error("Choose a supported time interval.");
+  if (interval === "hour") return { label: labels[interval], bins: profile.hourly_counts };
+  if (interval === "day") return { label: labels[interval], bins: profile.daily_counts };
+  const grouped = new Map();
+  for (const bin of profile.daily_counts) {
+    let period;
+    if (interval === "week") {
+      const date = new Date(`${bin.date}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+      period = date.toISOString().slice(0, 10);
+    } else if (interval === "month") {
+      period = bin.date.slice(0, 7);
+    } else if (interval === "quarter") {
+      period = `${bin.date.slice(0, 4)}-Q${Math.ceil(Number(bin.date.slice(5, 7)) / 3)}`;
+    } else {
+      period = bin.date.slice(0, 4);
+    }
+    grouped.set(period, (grouped.get(period) || 0) + bin.count);
+  }
+  return { label: labels[interval], bins: Array.from(grouped, ([date, count]) => ({ date, count })) };
 }
 
 export function reconcileTemporalProfile(profile, incidentsJson, offsetMinutes) {

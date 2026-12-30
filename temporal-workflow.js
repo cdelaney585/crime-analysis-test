@@ -13,7 +13,7 @@ export function renderGrid(container, profile) {
     "Incident counts by weekday and hour, using a fixed UTC offset", (bin) => String(bin.count));
 }
 
-export function renderTimeline(container, profile, maxDates = Infinity) {
+export function renderTimeline(container, profile, maxDates = Infinity, intervalLabel = null) {
   if (!profile.daily_counts.length) {
     container.textContent = "No valid timestamps in the applied working set.";
     return;
@@ -21,12 +21,15 @@ export function renderTimeline(container, profile, maxDates = Infinity) {
   const table = document.createElement("table");
   table.className = "temporal-grid";
   const caption = document.createElement("caption");
-  caption.textContent = "Incidents by date, using the fixed UTC offset; dates without incidents are omitted" +
-    (profile.daily_counts.length > maxDates
-      ? `; showing the first ${maxDates} of ${profile.daily_counts.length} dates` : "");
+  caption.textContent = intervalLabel
+    ? `Incidents by ${intervalLabel}, using the fixed UTC offset; periods without incidents are omitted`
+    : "Incidents by date, using the fixed UTC offset; dates without incidents are omitted";
+  if (profile.daily_counts.length > maxDates) {
+    caption.textContent += `; showing the first ${maxDates} of ${profile.daily_counts.length} ${intervalLabel ? "periods" : "dates"}`;
+  }
   table.append(caption);
   const header = table.createTHead().insertRow();
-  for (const label of ["Date", "Incidents"]) {
+  for (const label of [intervalLabel ? "Period" : "Date", "Incidents"]) {
     const cell = document.createElement("th");
     cell.scope = "col";
     cell.textContent = label;
