@@ -27,7 +27,8 @@ does not change the applied working set or clear analysis results.
 
 - Open **Filters** on the left rail.
 - The app begins with a 14-day date window.
-- Change start and end dates to adjust the scope.
+- Change start and end dates to adjust the scope. Leave either boundary blank for
+  an open-ended range, or both blank for all dates.
 - Choose a crime type or enter text from offense, M.O., weapon, location, or district fields.
 - Select **Apply filters**. Use **Reset to 14 days** to restore defaults.
 
@@ -129,6 +130,12 @@ Use each mapping selector to correct a match. A missing or incompatible incident
 date/time field disables the working dataset. Missing optional fields disable only
 their affected filters or summaries. The app reports records with missing or invalid
 dates as excluded from date-filtered results.
+Records without a valid date are included when both date boundaries are blank;
+they do not contribute to time-of-day charts. The table status and PDF report
+show the number excluded for invalid or missing dates among records matching
+the other filters.
+Unmapped or missing victim and suspect counts remain missing; they are not treated
+as zero.
 
 ## Publish synthetic data
 

@@ -45,6 +45,7 @@ function clearWorkingResults(message, status = "error") {
   workingStatus = status;
   appliedRecords = [];
   appliedFilters = null;
+  if (workingSet) workingSet.excludedMissingDate = 0;
   clearFeatureSelection(message);
   if (view && syntheticLayer) view.map.remove(syntheticLayer);
   if (view && activeFeatureLayer) view.map.remove(activeFeatureLayer);
@@ -449,7 +450,6 @@ function getFilteredRecords() {
 function filterWorkingRecords(records) {
   const startValue = $("start-date").value;
   const endValue = $("end-date").value;
-  if (!startValue && !endValue) return [];
 
   const parseBoundary = (value, endOfDay) => {
     if (!value) return null;
@@ -465,14 +465,8 @@ function filterWorkingRecords(records) {
 
   const crime = $("crime-filter").value || "all";
   const text = ($("text-filter").value || "").trim().toLowerCase();
-  return records.filter((record) => {
-    const date = record.incident_date instanceof Date
-      ? record.incident_date
-      : new Date(record.incident_date);
-    const timestamp = date.getTime();
-    if (Number.isNaN(timestamp)) return false;
-    if (start !== null && timestamp < start) return false;
-    if (end !== null && timestamp > end) return false;
+  let excludedMissingDate = 0;
+  const filtered = records.filter((record) => {
     if (crime !== "all" && String(record.crime_type || "").toLowerCase() !== String(crime).toLowerCase()) return false;
     if (text) {
       const haystack = [
@@ -481,8 +475,20 @@ function filterWorkingRecords(records) {
       ].map((value) => String(value || "")).join(" ").toLowerCase();
       if (!haystack.includes(text)) return false;
     }
+    const rawDate = record.incident_date;
+    const timestamp = rawDate == null || rawDate === "" ? NaN : new Date(rawDate).getTime();
+    if (Number.isNaN(timestamp)) {
+      if (start !== null || end !== null) {
+        excludedMissingDate++;
+        return false;
+      }
+    } else {
+      if (start !== null && timestamp < start) return false;
+      if (end !== null && timestamp > end) return false;
+    }
     return true;
   });
+  return { records: filtered, excludedMissingDate };
 }
 
 function createIncidentRenderer() {
@@ -525,7 +531,8 @@ function createSyntheticFeatureLayer(records) {
     }),
     attributes: {
       ...record,
-      incident_date: new Date(record.incident_date).getTime()
+      incident_date: record.incident_date == null || record.incident_date === ""
+        ? null : new Date(record.incident_date).getTime()
     },
     popupTemplate: createIncidentPopupTemplate()
   }));
@@ -677,7 +684,7 @@ async function selectMapFeatures(event) {
   }
 }
 
-function updateSyntheticMap(records) {
+function updateSyntheticMap({ records, excludedMissingDate }) {
   if (!view) return;
   clearFeatureSelection();
   $("working-feature-table").highlightIds?.removeAll();
@@ -691,8 +698,9 @@ function updateSyntheticMap(records) {
   view.map.add(syntheticLayer, 0);
   applyCurrentViewMode();
   updateChartsAndPatterns(records);
-  updateFeatureTable(syntheticLayer, records);
+  updateFeatureTable(syntheticLayer, records, excludedMissingDate);
   appliedRecords = records.slice();
+  if (workingSet) workingSet.excludedMissingDate = excludedMissingDate;
   appliedFilters = {
     start: $("start-date").value, end: $("end-date").value,
     crime: $("crime-filter").value || "all", text: $("text-filter").value || ""
@@ -728,11 +736,13 @@ function refreshCrimeChoices(records) {
     : "Crime type filtering is unavailable until a compatible crime type field is mapped.";
 }
 
-function updateFeatureTable(layer, records) {
+function updateFeatureTable(layer, records, excludedMissingDate) {
   const table = $("working-feature-table");
   table.layer = layer;
   table.hidden = false;
-  $("feature-table-status").textContent = `${records.length.toLocaleString()} filtered records. Use the table to review and select features.`;
+  $("feature-table-status").textContent = `${records.length.toLocaleString()} filtered records. ` +
+    (excludedMissingDate ? `${excludedMissingDate.toLocaleString()} records matching the other filters were excluded for missing or invalid dates. ` : "") +
+    "Use the table to review and select features.";
   if (!table.dataset.selectionSyncInstalled) {
     table.dataset.selectionSyncInstalled = "true";
     const synchronizeSelection = async () => {
@@ -780,6 +790,7 @@ function renderBars(containerId, counts, maxRows = 6) {
 }
 
 function getTimeBucket(dateText) {
+  if (dateText == null || dateText === "") return null;
   const hour = new Date(dateText).getHours();
   if (!Number.isFinite(hour)) return null;
   if (hour < 6) return "00–05";
@@ -966,7 +977,10 @@ async function loadPortalItem() {
     renderFieldMappings(nextMapping.fields, nextMapping);
     $("reset-filter").disabled = false;
     applyMappingAndRefresh();
-    if (workingStatus === "ready") showAlert(`Loaded ${features.length.toLocaleString()} complete records from ${workingSet.sourceLabel}. ${workingSet.excludedMissingDate} records have missing or invalid dates.`);
+    if (workingStatus === "ready") {
+      const missingDates = workingSet.records.filter((record) => !record.incident_date).length;
+      showAlert(`Loaded ${features.length.toLocaleString()} complete records from ${workingSet.sourceLabel}. ${missingDates} records have missing or invalid dates.`);
+    }
   } catch (error) {
     if (!isCurrent()) return;
     workingSet = null;
@@ -994,8 +1008,8 @@ function normalizePortalFeature(feature, mapping, index, objectIdField) {
     location: mapping.location ? attributes[mapping.location] : "",
     mo: mapping.mo ? attributes[mapping.mo] : "",
     weapon: mapping.weapon ? attributes[mapping.weapon] : "",
-    victim_count: mapping.victimCount ? attributes[mapping.victimCount] : 0,
-    suspect_count: mapping.suspectCount ? attributes[mapping.suspectCount] : 0,
+    victim_count: mapping.victimCount ? attributes[mapping.victimCount] ?? null : null,
+    suspect_count: mapping.suspectCount ? attributes[mapping.suspectCount] ?? null : null,
     longitude: geometry.x,
     latitude: geometry.y
   };
@@ -1014,7 +1028,6 @@ function applyMappingAndRefresh() {
     const normalized = (workingSet.rawFeatures || []).map((feature, index) =>
       normalizePortalFeature(feature, mappingState.mappings, index, workingSet.objectIdField)
     );
-    workingSet.excludedMissingDate = normalized.filter((record) => !record.incident_date).length;
     workingSet.mapping = { ...mappingState.mappings };
     workingSet.records = normalized;
     $("apply-filter").disabled = false;
@@ -1257,7 +1270,7 @@ function exportPdfReport() {
     body{font-family:Arial,sans-serif;color:#141414;margin:40px} h1{color:#003B5C}
     .meta{border-bottom:1px solid #ccc;padding-bottom:12px}.caveat{background:#f2f2f2;padding:12px}
   </style></head><body><h1>Crime Analysis Workbench — Pattern Report</h1>
-  <div class="meta"><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
+  <div class="meta"><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br><strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(workingSet ? workingSet.excludedMissingDate : 0)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
   <h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>
   <p class="caveat"><strong>Caution:</strong> Exploratory analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
   <script>window.onload=()=>window.print()</script></body></html>`);

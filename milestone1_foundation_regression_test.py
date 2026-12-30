@@ -42,7 +42,7 @@ class FoundationRegressionTests(unittest.TestCase):
         source = source.replace(
             "initializeApp().catch((error) => {",
             """window.testFoundation = {
-              autoMapFields, normalizePortalFeature, retrieveCompleteFeatures,
+              autoMapFields, normalizePortalFeature, retrieveCompleteFeatures, createSyntheticFeatureLayer,
               loadPortalItem, applyMappingAndRefresh, applyCurrentDatasetFilters, selectMapFeatures, publishSyntheticLayer,
               setLayer: (layer) => { FeatureLayer = layer; },
               signIn: () => { signedInCredential = { userId: 'test', token: 'test-token' }; },
@@ -123,6 +123,8 @@ class FoundationRegressionTests(unittest.TestCase):
             pattern: document.getElementById('pattern-list').textContent};
         }""")
         self.assertEqual(len(result["first"]["records"]), 2)
+        self.assertTrue(all(r["victim_count"] is None and r["suspect_count"] is None
+                            for r in result["first"]["records"]))
         self.assertEqual(result["first"]["records"], result["beforeApply"]["records"])
         self.assertEqual(len(result["afterApply"]["records"]), 3)
         self.assertEqual(result["count"], "3")
@@ -147,6 +149,60 @@ class FoundationRegressionTests(unittest.TestCase):
         }""")
         self.assertEqual(result["snapshot"]["status"], "ready")
         self.assertGreater(result["calls"], 3)
+
+    def test_open_date_boundaries_and_missing_date_accounting(self):
+        self.install_service()
+        result = self.page.evaluate("""async () => {
+          fixture[0].attributes.incident_date = null;
+          fixture[2].attributes.incident_date = 'not-a-date';
+          for (const index of [1, 3, 4]) {
+            fixture[index].attributes.incident_date = new Date('2026-03-15T12:00:00').getTime();
+          }
+          const start = document.getElementById('start-date');
+          const end = document.getElementById('end-date');
+          start.value = ''; end.value = '';
+          await testFoundation.loadPortalItem();
+          const all = crimeAnalysisDataFoundation.getSnapshot();
+          const chartTotal = [...document.querySelectorAll('#time-chart .bar-row strong')]
+            .reduce((sum, item) => sum + Number(item.textContent), 0);
+          start.value = '2026-01-01';
+          testFoundation.applyCurrentDatasetFilters();
+          const bounded = crimeAnalysisDataFoundation.getSnapshot();
+          const tableStatus = document.getElementById('feature-table-status').textContent;
+          let report = '';
+          const open = window.open;
+          window.open = () => ({document: {write: value => {report = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          window.open = open;
+          document.getElementById('crime-filter').value = 'OTHER';
+          testFoundation.applyCurrentDatasetFilters();
+          const boundedCrime = crimeAnalysisDataFoundation.getSnapshot();
+          start.value = ''; end.value = '2025-12-31';
+          document.getElementById('crime-filter').value = 'all';
+          testFoundation.applyCurrentDatasetFilters();
+          const endOnly = crimeAnalysisDataFoundation.getSnapshot();
+          start.value = '2027-01-01';
+          testFoundation.applyCurrentDatasetFilters();
+          const invalidRange = crimeAnalysisDataFoundation.getSnapshot();
+          start.value = ''; end.value = '';
+          testFoundation.applyCurrentDatasetFilters();
+          const recovered = crimeAnalysisDataFoundation.getSnapshot();
+          return {all, chartTotal, bounded, tableStatus, report, boundedCrime, endOnly, invalidRange, recovered};
+        }""")
+        self.assertEqual(len(result["all"]["records"]), 5)
+        self.assertEqual(result["all"]["excludedMissingDate"], 0)
+        self.assertEqual(result["chartTotal"], 3)
+        self.assertEqual(len(result["bounded"]["records"]), 3)
+        self.assertEqual(result["bounded"]["excludedMissingDate"], 2)
+        self.assertIn("2 records matching the other filters were excluded", result["tableStatus"])
+        self.assertIn("<strong>Excluded for missing or invalid dates:</strong> 2", result["report"])
+        self.assertEqual(len(result["boundedCrime"]["records"]), 2)
+        self.assertEqual(result["boundedCrime"]["excludedMissingDate"], 0)
+        self.assertEqual(result["endOnly"]["records"], [])
+        self.assertEqual(result["endOnly"]["excludedMissingDate"], 2)
+        self.assertEqual(result["invalidRange"]["status"], "error")
+        self.assertEqual(result["invalidRange"]["excludedMissingDate"], 0)
+        self.assertEqual(len(result["recovered"]["records"]), 5)
 
     def test_local_date_boundaries_include_the_complete_day(self):
         self.install_service()
@@ -628,6 +684,33 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("Ambiguous", result["uncertainties"]["incidentDate"])
         self.assertIsNone(result["mappings"]["mo"])
         self.assertIsNone(result["mappings"]["incidentId"])
+
+    def test_missing_portal_counts_are_not_converted_to_zero(self):
+        result = self.page.evaluate("""async () => {
+          const feature = {attributes: {OID: 8, victims: 0, suspects: null},
+            geometry: {x: -87, y: 41}};
+          const record = crimeAnalysisDataFoundation.getSnapshot().records[0];
+          const layer = testFoundation.createSyntheticFeatureLayer([
+            {...record, incident_date: '', victim_count: null, suspect_count: 0}
+          ]);
+          const stored = (await layer.queryFeatures({where: '1=1', outFields: ['*']}))
+            .features[0].attributes;
+          return {
+            unmapped: testFoundation.normalizePortalFeature(feature, {}, 0, 'OID'),
+            mapped: testFoundation.normalizePortalFeature(feature,
+              {victimCount: 'victims', suspectCount: 'suspects'}, 0, 'OID'),
+            absent: testFoundation.normalizePortalFeature(feature,
+              {victimCount: 'absent'}, 0, 'OID'),
+            stored: {victim: stored.victim_count, suspect: stored.suspect_count,
+              date: stored.incident_date}
+          };
+        }""")
+        self.assertIsNone(result["unmapped"]["victim_count"])
+        self.assertIsNone(result["unmapped"]["suspect_count"])
+        self.assertEqual(result["mapped"]["victim_count"], 0)
+        self.assertIsNone(result["mapped"]["suspect_count"])
+        self.assertIsNone(result["absent"]["victim_count"])
+        self.assertEqual(result["stored"], {"victim": None, "suspect": 0, "date": None})
 
     def test_loading_event_and_stale_query_on_source_switch(self):
         self.install_service('{"delay":150}')
