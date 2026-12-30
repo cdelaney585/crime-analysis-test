@@ -27,6 +27,8 @@ or emergency-response system.
   Notebook web tool is published and verified
 - Local geodesic proximity search around a selected incident, with optional
   time direction and difference limits and temporary map markers for displayed results
+- Local frequency tables for mapped crime type, offense, or district values
+  in the applied synthetic or portal working set
 - Temporary planar convex-hull visualization for selected applied incidents
 
 The left rail includes **Analyze** tools and narrative **Search**; the right

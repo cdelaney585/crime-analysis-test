@@ -7,6 +7,7 @@ import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.j
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
 import { initializeProximitySearch } from "./proximity-search.js";
 import { initializeConvexHull } from "./convex-hull.js";
+import { initializeFrequencyTable } from "./frequency-table.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -44,6 +45,7 @@ let snapshotRevision = 0;
 let getTemporalReport = () => null;
 let getConcentrationReport = () => null;
 let getStatisticsReport = () => null;
+let getFrequencyReport = () => null;
 
 function notifyWorkingSet() {
   snapshotRevision++;
@@ -1457,7 +1459,10 @@ function exportPdfReport() {
       "Descriptive counts of synthetic groups only. Top-fifth size is the ceiling of one fifth of observed groups; missing groups are excluded. This does not infer geography, rates, causation, or future outcomes, and is not vendor-equivalent.") +
     renderSummaryReport(getStatisticsReport(), "Descriptive statistics",
       { victim_count: "Victim count", suspect_count: "Suspect count" },
-      "Descriptive summaries of synthetic count values only; not rates, causation, or future outcomes.");
+      "Descriptive summaries of synthetic count values only; not rates, causation, or future outcomes.") +
+    renderSummaryReport(getFrequencyReport(), "Frequency table",
+      { district: "District", crime_type: "Crime type", offense: "Offense description" },
+      "Counts use all applied records, grouped by trimmed, case-sensitive values. The table displays at most 200 values. Percentages use nonblank records. Not rates, causation, or predictions.");
   const reportWindow = window.open("", "_blank");
   if (!reportWindow) {
     showAlert("Allow popups to export a PDF report.", "warning");
@@ -1564,6 +1569,14 @@ async function initializeApp() {
     results: $("statistics-results")
   });
   getStatisticsReport = statisticsWorkflow.getReport;
+  const frequencyWorkflow = initializeFrequencyTable({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    fieldInput: $("frequency-field"),
+    runButton: $("frequency-run"),
+    status: $("frequency-status"),
+    results: $("frequency-results")
+  });
+  getFrequencyReport = frequencyWorkflow.getReport;
   initializeNearRepeatWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,

@@ -495,6 +495,34 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("1 spatial match was excluded for missing or invalid timestamps", text)
         self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 1)
 
+    def test_portal_frequency_table_and_report_follow_applied_scope(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""async () => {
+          window.fixture[0].attributes.crime_type = '<img src=x>';
+          await window.testFoundation.loadPortalItem();
+          document.getElementById('frequency-run').click();
+        }""")
+        self.assertIn("5 of 5 applied records", self.page.locator("#frequency-results").inner_text())
+        self.assertEqual(self.page.locator("#frequency-results tbody tr").count(), 3)
+        self.assertEqual(self.page.locator("#frequency-results img").count(), 0)
+        report = self.page.evaluate("""() => {
+          window.open = () => ({document: {write: value => {window.reportHtml = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          return window.reportHtml;
+        }""")
+        self.assertIn("&lt;img src=x&gt;", report)
+        self.assertIn("Frequency table", report)
+        self.page.evaluate("""() => {
+          document.getElementById('text-filter').value = 'OTHER';
+          window.testFoundation.applyCurrentDatasetFilters();
+        }""")
+        self.assertEqual(self.page.locator("#frequency-results tbody tr").count(), 0)
+        self.page.evaluate("document.getElementById('export-pdf').click()")
+        self.assertIn("No completed result for Frequency table is included.",
+                      self.page.evaluate("window.reportHtml"))
+        self.page.evaluate("document.getElementById('frequency-run').click()")
+        self.assertIn("2 of 2 applied records", self.page.locator("#frequency-results").inner_text())
+
     def test_convex_hull_uses_selected_portal_incidents_and_clears_on_selection_change(self):
         self.install_service_with_client_layer()
         self.page.evaluate("""() => {

@@ -120,6 +120,17 @@ values. Missing counts are reported. The control is disabled until a trusted
 tool is configured; runs consume ArcGIS credits and require access to that tool.
 Changing the working set or attribute clears prior results.
 
+The local **Frequency table** counts crime type, offense description, or
+district in the complete applied synthetic or portal working set of up to
+10,000 records. Map the chosen field under **Data** first and verify the
+mapping. Leading and trailing whitespace is removed; otherwise values are
+case-sensitive. Missing or blank values are counted separately. The table
+shows the 200 highest counts, with ties ordered by value; all records and
+groups contribute to the totals. A tie across the display cutoff is noted.
+Percentages use only nonblank records and
+are rounded. Changing the working set or attribute clears the result. Counts
+are descriptive, not rates, causation, or predictions.
+
 The experimental **Near-repeat pair analysis** is unavailable until its
 Notebook is published and its trusted web-tool URL is configured. Once enabled,
 it accepts only 2–250 complete built-in synthetic events in WGS 84 / UTM zone
@@ -186,7 +197,7 @@ not included.
 
 The default **Pattern report** includes detected summaries and, when completed
 for the current working set and options, the temporal profile, 80/20 concentration,
-and descriptive statistics with their methods and completion times. Changing the
+descriptive statistics, and frequency table with their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
 reports until it is run again. Hulls, aoristic, search, and near-repeat results
 are not included.
