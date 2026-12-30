@@ -34,6 +34,7 @@ jobs:
           python -m unittest discover -s tests -p test_spatial_grid_aggregation.py
           python -m unittest discover -s tests -p test_before_after_counts.py
           python -m unittest discover -s tests -p test_response_time_summary.py
+          python -m unittest discover -s tests -p test_weighted_displacement.py
       - name: Prepare site
         run: |
           test -f index.html
