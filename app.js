@@ -776,6 +776,7 @@ function updateSyntheticMap({ records, excludedMissingDate }) {
   appliedFilters = {
     start: $("start-date").value, end: $("end-date").value,
     weekday: $("weekday-filter").value || "all",
+    browserTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Not reported by browser",
     crime: $("crime-filter").value || "all", text: $("text-filter").value || ""
   };
   workingStatus = "ready";
@@ -1527,7 +1528,7 @@ function exportPdfReport() {
     .incident-summary th,.incident-summary td{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
     @media print{.incident-summary:not(:last-of-type){break-after:page}}
   </style></head><body><h1>Crime Analysis Workbench — ${escapeHtml(title)}</h1>
-  <div class="meta">${headingFields}<strong>Created (UTC):</strong> ${escapeHtml(new Date().toISOString())}<br><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Weekday:</strong> ${escapeHtml(weekday)} (browser-local time, including daylight-saving changes)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br>${selectedRecords ? `<strong>Selected incidents:</strong> ${selectedRecords.length}<br>` : ""}<strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(appliedExcludedMissingDate)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
+  <div class="meta">${headingFields}<strong>Created (UTC):</strong> ${escapeHtml(new Date().toISOString())}<br><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Weekday:</strong> ${escapeHtml(weekday)} (browser-local time, including daylight-saving changes)<br><strong>Browser time zone at filter application:</strong> ${escapeHtml(appliedFilters.browserTimeZone)}<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br>${selectedRecords ? `<strong>Selected incidents:</strong> ${selectedRecords.length}<br>` : ""}<strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(appliedExcludedMissingDate)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
   ${reportContent}
   <p class="caveat"><strong>Caution:</strong> Exploratory analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
   <script>window.onload=()=>window.print()</script></body></html>`);

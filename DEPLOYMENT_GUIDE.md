@@ -146,6 +146,8 @@ fields, and a sublayer with incompatible geometry or unsupported object-ID queri
 Verify that the map, accessible feature table, incident count, charts, patterns,
 selected-feature details, and report all show the same filtered record set.
 Verify that unapplied weekday edits do not change the report, and Reset restores All days.
+Confirm that the report records the browser time-zone identifier captured when
+filters were applied, or explicitly says when the browser did not report one.
 For local count statistics, verify a mapped numeric fixture with valid, missing,
 and invalid counts, and confirm the result and report clear after filter changes.
 For local daily trends, verify UTC day boundaries, zero-count days, missing
