@@ -1,6 +1,7 @@
 import { appConfig } from "./config.js";
 import { initializeTemporalWorkflow } from "./temporal-workflow.js";
 import { initializeLocalTemporalWorkflow } from "./local-temporal-workflow.js";
+import { initializeLocalDailyTrend } from "./local-daily-trend-workflow.js";
 import { initializeBeforeAfterWorkflow } from "./before-after-workflow.js";
 import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
@@ -49,6 +50,7 @@ let workingStatus = "loading";
 let snapshotRevision = 0;
 let getTemporalReport = () => null;
 let getLocalTemporalReport = () => null;
+let getLocalDailyTrendReport = () => null;
 let getBeforeAfterReport = () => null;
 let getConcentrationReport = () => null;
 let getStatisticsReport = () => null;
@@ -1496,6 +1498,9 @@ function exportPdfReport() {
     `<h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>` +
     renderTemporalReport(getTemporalReport()) +
     renderTemporalReport(getLocalTemporalReport(), "Local temporal profile", 366) +
+    renderSummaryReport(getLocalDailyTrendReport(), "Local daily trend",
+      { incident_date: "Incident date" },
+      "Descriptive OLS slope of daily applied counts over inclusive UTC days; not a forecast, significance test, or causal finding.") +
     renderBeforeAfterReport(getBeforeAfterReport()) +
     renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
       { district: "District", crime_type: "Crime type", offense: "Offense description" },
@@ -1588,6 +1593,15 @@ async function initializeApp() {
     timeline: $("local-temporal-timeline")
   });
   getLocalTemporalReport = localTemporalWorkflow.getReport;
+  const dailyTrendWorkflow = initializeLocalDailyTrend({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    startInput: $("daily-trend-start"),
+    endInput: $("daily-trend-end"),
+    runButton: $("daily-trend-run"),
+    status: $("daily-trend-status"),
+    results: $("daily-trend-results")
+  });
+  getLocalDailyTrendReport = dailyTrendWorkflow.getReport;
   const beforeAfterWorkflow = initializeBeforeAfterWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     beforeStart: $("before-after-before-start"),

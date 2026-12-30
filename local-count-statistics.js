@@ -1,4 +1,4 @@
-import { renderResult } from "./descriptive-statistics-workflow.js";
+import { renderResult } from "./descriptive-statistics-render.js";
 import { captureAnalysisResult } from "./analysis-report.js";
 
 const FIELDS = {

@@ -48,6 +48,8 @@ jobs:
           test -f temporal-profile.js
           test -f temporal-workflow.js
           test -f local-temporal-workflow.js
+          test -f local-daily-trend.js
+          test -f local-daily-trend-workflow.js
           test -f before-after-workflow.js
           test -f aoristic-client.js
           test -f aoristic-workflow.js
@@ -55,6 +57,7 @@ jobs:
           test -f concentration-80-20.js
           test -f concentration-80-20-workflow.js
           test -f descriptive-statistics.js
+          test -f descriptive-statistics-render.js
           test -f descriptive-statistics-workflow.js
           test -f local-count-statistics.js
           test -f near-repeat-client.js
@@ -67,7 +70,7 @@ jobs:
           test -f local-lexicon.js
           test -f local-lexicon-workflow.js
           mkdir site
-          cp index.html styles.css app.js config.js web-tool.js analysis-report.js temporal-profile.js temporal-workflow.js local-temporal-workflow.js before-after-workflow.js aoristic-client.js aoristic-workflow.js weekday-hour-grid.js concentration-80-20.js concentration-80-20-workflow.js descriptive-statistics.js descriptive-statistics-workflow.js local-count-statistics.js near-repeat-client.js near-repeat-workflow.js proximity-search.js convex-hull.js frequency-table.js narrative-search.js narrative-search-workflow.js local-lexicon.js local-lexicon-workflow.js site/
+          cp index.html styles.css app.js config.js web-tool.js analysis-report.js temporal-profile.js temporal-workflow.js local-temporal-workflow.js local-daily-trend.js local-daily-trend-workflow.js before-after-workflow.js aoristic-client.js aoristic-workflow.js weekday-hour-grid.js concentration-80-20.js concentration-80-20-workflow.js descriptive-statistics.js descriptive-statistics-render.js descriptive-statistics-workflow.js local-count-statistics.js near-repeat-client.js near-repeat-workflow.js proximity-search.js convex-hull.js frequency-table.js narrative-search.js narrative-search-workflow.js local-lexicon.js local-lexicon-workflow.js site/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

@@ -28,6 +28,7 @@ or emergency-response system.
   offense, district, or unverified location text in the applied working set
 - Local weekday/hour and hour-to-year temporal counts for applied incidents,
   with a fixed UTC offset and explicit missing/invalid timestamp counts
+- Local descriptive daily count trends over explicit UTC days, including zero-count days
 - Local descriptive before/after incident counts for equal-duration UTC periods
 - Local descriptive victim and suspect count statistics for mapped applied records
 - Local literal M.O. search for complete synthetic or portal working sets,

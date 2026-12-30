@@ -35,6 +35,12 @@ secret, password, access token, or API key in browser files.
 1. On GitHub, open Repository Settings > Pages.
 2. Select GitHub Actions as the deployment source.
 3. Push to `main` or run the Pages workflow manually.
+
+Pages assets have been observed with a ten-minute cache lifetime. A normal
+reload immediately after deployment can mix newly served HTML with older
+JavaScript. Use a hard refresh or clear the site's browser cache when verifying a
+new release, and check its actual functionality; immediate propagation is not
+guaranteed.
 4. Verify the deployed URL and redirect callbacks.
 
 The workflow requires `pages: write`, `id-token: write`, and read access to the
@@ -142,6 +148,8 @@ selected-feature details, and report all show the same filtered record set.
 Verify that unapplied weekday edits do not change the report, and Reset restores All days.
 For local count statistics, verify a mapped numeric fixture with valid, missing,
 and invalid counts, and confirm the result and report clear after filter changes.
+For local daily trends, verify UTC day boundaries, zero-count days, missing
+timestamps, the calculated slope, and clearing after input or filter changes.
 The app reports incomplete transfer or missing required mappings instead of
 combining a portal count with synthetic summaries.
 Verify table selection and map highlighting in the target browser and SDK version.

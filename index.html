@@ -134,6 +134,14 @@
             <p id="before-after-status" class="help-text" aria-live="polite"></p>
             <div id="before-after-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
+          <calcite-block heading="Daily count trend (local)">
+            <p class="help-text">Compare daily applied incident counts over 1–366 UTC days. The descriptive line slope is not a forecast, significance test, or causal finding. A zero count does not establish that no incidents occurred; source and interval coverage are not verified. Applied filters may exclude records.</p>
+            <calcite-label>Start day (UTC, inclusive)<calcite-input id="daily-trend-start" placeholder="YYYY-MM-DD"></calcite-input></calcite-label>
+            <calcite-label>End day (UTC, inclusive)<calcite-input id="daily-trend-end" placeholder="YYYY-MM-DD"></calcite-input></calcite-label>
+            <calcite-button id="daily-trend-run" kind="neutral" width="full">Calculate daily trend</calcite-button>
+            <p id="daily-trend-status" class="help-text" aria-live="polite"></p>
+            <div id="daily-trend-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-block heading="Local temporal profile">
             <p class="help-text">Count incident timestamps locally in up to 10,000 applied records. Uses a fixed UTC offset without daylight-saving changes. The interval table shows at most 366 periods; all valid timestamps contribute to the weekday/hour grid.</p>
             <calcite-label>

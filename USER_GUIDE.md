@@ -80,6 +80,18 @@ boundary, or forecast. It is not saved and clears when the selection or working
 set changes, or when **Clear convex hull** is selected. Zoom to the area if
 needed.
 
+The **Daily count trend (local)** tool counts timestamps in the complete applied
+synthetic or portal working set of up to 10,000 records. Enter inclusive UTC
+start and end days as `YYYY-MM-DD`; the range must contain 1–366 days. Every day
+is shown, including days with zero recorded incidents. The ordinary-least-squares
+slope describes the change in daily counts per day and is unavailable for a
+one-day range. The result accounts for timestamps outside the range, missing,
+and invalid. Source normalization and applied filters can hide missing or invalid
+source dates; date and weekday filters use browser-local time, while these bins
+use UTC. Zero does not establish true absence and coverage is not verified.
+The slope is not a forecast, significance test, or causal finding. Changing the
+working set or dates clears the result; a current result appears in the Pattern report.
+
 The **Local temporal profile** counts incident timestamps in the complete
 applied synthetic or portal working set of up to 10,000 records. It uses a
 fixed UTC offset, not daylight-saving rules, and counts missing and invalid
@@ -258,7 +270,7 @@ not included.
 
 The default **Pattern report** includes detected summaries and, when completed
 for the current working set and options, both temporal profiles, local before/after counts, 80/20 concentration,
-descriptive statistics, local count statistics, and frequency table with their methods and completion times. Changing the
+descriptive statistics, local count statistics, daily count trend, and frequency table with their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
 reports until it is run again. Hulls, aoristic, search, and near-repeat results
 are not included.

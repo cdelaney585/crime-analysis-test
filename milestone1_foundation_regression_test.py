@@ -235,6 +235,48 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(result["status"], "ready")
         self.assertEqual([r["OBJECTID"] for r in result["records"]], [2, 3])
 
+    def test_local_daily_trend_follows_applied_portal_set_and_report(self):
+        self.install_service_with_client_layer()
+        result = self.page.evaluate("""async () => {
+          const dates = ['2024-01-01T10:00:00Z', '2024-01-01T20:00:00Z',
+            '2024-01-03T10:00:00Z', null, '2024-01-05T00:00:00Z'];
+          fixture.forEach((f, index) => {
+            f.attributes.incident_date = dates[index] === null ? null : Date.parse(dates[index]);
+          });
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          await testFoundation.loadPortalItem();
+          document.getElementById('daily-trend-start').value = '2024-01-01';
+          document.getElementById('daily-trend-end').value = '2024-01-04';
+          document.getElementById('daily-trend-run').click();
+          const results = document.getElementById('daily-trend-results');
+          const text = results.textContent;
+          const rows = [...results.querySelectorAll('tbody tr')].map(row => row.textContent);
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const report = html;
+          document.getElementById('daily-trend-end').value = '2024-01-03';
+          document.getElementById('export-pdf').click();
+          const staleReport = html;
+          document.getElementById('daily-trend-end').dispatchEvent(new Event('input'));
+          document.getElementById('daily-trend-run').click();
+          document.getElementById('crime-filter').value = 'OTHER';
+          document.getElementById('apply-filter').click();
+          document.getElementById('export-pdf').click();
+          return {text, rows, report, staleReport, clearedReport: html,
+            clearedResults: results.textContent};
+        }""")
+        self.assertIn("3 in range, 1 outside, 1 missing and 0 invalid", result["text"])
+        self.assertIn("OLS slope: -0.5 incidents per day per day", result["text"])
+        self.assertIn("zero count does not establish true absence", result["text"])
+        self.assertEqual(result["rows"], ["2024-01-012", "2024-01-020", "2024-01-031", "2024-01-040"])
+        self.assertIn("<h2>Local daily trend</h2>", result["report"])
+        self.assertIn("2024-01-02", result["report"])
+        self.assertIn("No completed result for Local daily trend is included.", result["staleReport"])
+        self.assertIn("No completed result for Local daily trend is included.", result["clearedReport"])
+        self.assertEqual(result["clearedResults"], "")
+
     def test_local_count_statistics_follow_portal_filters_and_report(self):
         self.install_service()
         result = self.page.evaluate("""async () => {
