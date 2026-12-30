@@ -54,15 +54,27 @@ attempt to create a synthetic portal item failed and emitted an
 ArcGIS API for Python 2.4.4 and confirmed that its hosted-notebook `home`
 initialization source includes `self._verify_cert = False`. The effective
 transport configuration for each request has not been independently verified.
-The probe is disabled. Do not rely on Notebook-created portal outputs until the
-organization verifies a supported TLS configuration, output ownership, and
-effective sharing, including a different caller. See
+The probe is disabled. The user has elected to defer further investigation
+during development; TLS verification, output ownership, and effective sharing,
+including with a different caller, remain unverified. See
 [Esri bug BUG-000187012](https://support.esri.com/en-us/bug/arcgis-api-for-python-intermittently-generates-the-inse-bug-000187012);
 suppressing the warning would not resolve the underlying question.
 
 The asynchronous web-tool client also has browser tests in
 `tests/test_web_tool.py`; these require Python Playwright and an available
 Chromium browser.
+
+## Connecting the descriptive statistics prototype
+
+The configured descriptive-statistics tool is owner-private. A synthetic
+known-result job with four values and one missing value was verified, and
+anonymous service access was denied. Invalid-input failure and cancellation
+were also verified; access by a second account remains unverified. For another
+deployment, publish and verify
+the Notebook, set `descriptiveStatisticsWebToolUrl` in `config.js` to its HTTPS
+task URL, and add its exact origin to `trustedWebToolOrigins`. The app submits
+only built-in synthetic victim or suspect count values and reconciles every
+returned statistic. Runs consume credits.
 
 ## Connecting the temporal prototype
 

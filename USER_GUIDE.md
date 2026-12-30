@@ -75,6 +75,14 @@ This describes supplied group counts only; it does not infer geography, rates,
 causation, or future outcomes, and does not claim equivalence to a vendor product.
 Changing the working set clears prior results; in-progress stale results are discarded.
 
+The **Descriptive statistics** prototype summarizes synthetic victim or suspect
+counts using a configured Notebook web tool. It sends only the selected count
+values and checks the results against the submitted values. Quartiles use linear
+interpolation; sample variance and standard deviation require at least two valid
+values. Missing counts are reported. The control is disabled until a trusted
+tool is configured; runs consume ArcGIS credits and require access to that tool.
+Changing the working set or attribute clears prior results.
+
 ## Export
 
 Select **Export PDF report**. The browser print dialog can save or print the report.

@@ -9,6 +9,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from notebooks.concentration_80_20 import concentration_80_20
+from notebooks.descriptive_statistics import descriptive_statistics
 
 ROOT = Path(__file__).resolve().parent
 
@@ -267,6 +268,54 @@ class FoundationRegressionTests(unittest.TestCase):
                             json.loads(submitted["params"]["records_json"])))
         self.assertEqual(submitted["rows"], result["group_count"])
         self.assertIn("Observed", submitted["accessible"])
+
+    def test_statistics_patterns_control_runs_against_mocked_service(self):
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        source = source.replace("isSignedIn: () => !!signedInCredential",
+                                "isSignedIn: () => true")
+        source = source.replace(
+            'loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js")',
+            "loadGeoprocessor: async () => window.mockGeoprocessor")
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        config = re.sub(r'descriptiveStatisticsWebToolUrl: "[^"]*"',
+                        'descriptiveStatisticsWebToolUrl: "https://tools.example.test/task"', config)
+        config = re.sub(r"trustedWebToolOrigins: \[[^\]]*\]",
+                        'trustedWebToolOrigins: ["https://tools.example.test"]', config)
+        self.page.route("**/app.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=source))
+        self.page.route("**/config.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=config))
+        self.page.add_init_script("""(() => {
+          window.mockGeoprocessor = {async submitJob(url, parameters) {
+            window.statisticsSubmission = {url, parameters};
+            return {jobId: 'mock-statistics', jobStatus: 'job-succeeded',
+              async waitForJobCompletion() { return this; },
+              async fetchResultData(name) {
+                if (name !== 'statistics_json') throw new Error('Unexpected output requested');
+                return {value: window.mockStatisticsOutput};
+              }};
+          }};
+        })();""")
+        self.page.reload()
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation")
+        records = self.page.evaluate("window.crimeAnalysisDataFoundation.getSnapshot().records")
+        result = descriptive_statistics(
+            json.dumps([{"victim_count": record.get("victim_count")} for record in records]),
+            "victim_count"
+        )
+        self.page.evaluate("(result) => { window.mockStatisticsOutput = JSON.stringify(result); }", result)
+        self.page.evaluate("document.getElementById('patterns-action').click()")
+        self.page.locator("#statistics-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('statistics-status').textContent.includes('completed')")
+        submission = self.page.evaluate("window.statisticsSubmission")
+        self.assertEqual(submission["url"], "https://tools.example.test/task")
+        self.assertEqual(submission["parameters"]["attribute"], "victim_count")
+        self.assertEqual(json.loads(submission["parameters"]["records_json"]),
+                         [{"victim_count": record.get("victim_count")} for record in records])
+        self.assertEqual(self.page.locator("#statistics-results tbody tr").count(), 11)
+        self.page.evaluate("document.getElementById('apply-filter').click()")
+        self.assertEqual(self.page.locator("#statistics-results tbody tr").count(), 0)
 
     def test_sdk_geoprocessor_loader_exposes_submit_job(self):
         result = self.page.evaluate("""async () => {

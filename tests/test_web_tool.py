@@ -448,6 +448,122 @@ class WebToolTests(unittest.TestCase):
         self.assertIn("only the built-in synthetic dataset", self.page.locator("#status").inner_text())
         self.assertEqual(self.page.evaluate("window.submissionCount"), 0)
 
+    def test_statistics_workflow_submits_projection_and_renders_validated_result(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <select id="attribute"><option value="victim_count">Victims</option></select>
+            <p id="status"></p><div id="results"></div>`;
+          const {initializeDescriptiveStatisticsWorkflow} = await import('/descriptive-statistics-workflow.js');
+          const snapshot = {revision: 1, status: 'ready', source: 'synthetic', sourceLabel: 'Synthetic',
+            records: [{victim_count: 1, incident_id: 'private'}, {victim_count: 2},
+                      {victim_count: 3}, {victim_count: null}]};
+          const result = {attribute: 'victim_count', total_records: 4, valid_count: 3, missing_count: 1,
+            invalid_count: 0, zero_variance: false, unrepresentable_metrics: [], metrics: {
+              sum: 6, minimum: 1, maximum: 3, range: 2, mean: 2, median: 2,
+              first_quartile: 1.5, third_quartile: 2.5, interquartile_range: 1,
+              sample_variance: 1, sample_standard_deviation: 1
+            }};
+          initializeDescriptiveStatisticsWorkflow({
+            getSnapshot: () => snapshot, isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async (url, params) => {
+              window.statisticsParams = params;
+              return {jobStatus: 'job-succeeded', async waitForJobCompletion() { return this; },
+                async fetchResultData() { return {value: JSON.stringify(result)}; }};
+            }}),
+            toolUrl: 'https://tools.example.test/task', trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            attributeInput: document.querySelector('#attribute'), status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        params = self.page.evaluate("window.statisticsParams")
+        self.assertEqual(params["attribute"], "victim_count")
+        self.assertEqual(json.loads(params["records_json"]),
+                         [{"victim_count": 1}, {"victim_count": 2}, {"victim_count": 3},
+                          {"victim_count": None}])
+        self.assertIn("3 of 4 records", self.page.locator("#results").inner_text())
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 11)
+        self.page.locator("#attribute").dispatch_event("change")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+    def test_statistics_workflow_discards_cancelled_and_stale_results(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <select id="attribute"><option value="victim_count">Victims</option></select>
+            <p id="status"></p><div id="results"></div>`;
+          const {initializeDescriptiveStatisticsWorkflow} = await import('/descriptive-statistics-workflow.js');
+          window.statisticsSnapshot = {revision: 1, status: 'ready', source: 'synthetic',
+            sourceLabel: 'Synthetic', records: [{victim_count: 1}]};
+          window.statisticsCancelled = false;
+          initializeDescriptiveStatisticsWorkflow({
+            getSnapshot: () => window.statisticsSnapshot, isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => ({
+              jobStatus: 'job-succeeded',
+              async waitForJobCompletion() { await new Promise(resolve => { window.releaseStatistics = resolve; }); return this; },
+              async fetchResultData() { return {value: '{}'}; },
+              async cancelJob() { window.statisticsCancelled = true; }
+            })}),
+            toolUrl: 'https://tools.example.test/task', trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            attributeInput: document.querySelector('#attribute'), status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("typeof window.releaseStatistics === 'function'")
+        self.page.locator("#cancel").click()
+        self.page.wait_for_function("window.statisticsCancelled")
+        self.page.evaluate("window.releaseStatistics()")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('no result was used')")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+        self.page.evaluate("window.releaseStatistics = null")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("typeof window.releaseStatistics === 'function'")
+        self.page.evaluate("""() => {
+          window.statisticsSnapshot.revision++;
+          document.dispatchEvent(new CustomEvent('working-set-changed'));
+          window.releaseStatistics();
+        }""")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('discarded')")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+    def test_statistics_workflow_refuses_portal_data_and_untrusted_tools(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <select id="attribute"><option value="victim_count">Victims</option></select>
+            <p id="status"></p><div id="results"></div>
+            <button id="other-run">Run</button><button id="other-cancel">Cancel</button>
+            <select id="other-attribute"><option value="victim_count">Victims</option></select>
+            <p id="other-status"></p><div id="other-results"></div>`;
+          const {initializeDescriptiveStatisticsWorkflow} = await import('/descriptive-statistics-workflow.js');
+          window.statisticsSubmissions = 0;
+          const common = {
+            getSnapshot: () => ({revision: 1, status: 'ready', source: 'portal',
+              records: [{victim_count: 1}]}),
+            isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => { window.statisticsSubmissions++; }}),
+            trustedOrigins: ['https://tools.example.test']
+          };
+          for (const [prefix, url] of [['', 'https://tools.example.test/task'],
+                                       ['other-', 'https://untrusted.example.test/task']]) {
+            initializeDescriptiveStatisticsWorkflow({...common, toolUrl: url,
+              runButton: document.querySelector(`#${prefix}run`),
+              cancelButton: document.querySelector(`#${prefix}cancel`),
+              attributeInput: document.querySelector(`#${prefix}attribute`),
+              status: document.querySelector(`#${prefix}status`),
+              results: document.querySelector(`#${prefix}results`)});
+          }
+        }""")
+        self.page.locator("#run").click()
+        self.assertIn("portal records are not sent", self.page.locator("#status").inner_text())
+        self.assertEqual(self.page.evaluate("window.statisticsSubmissions"), 0)
+        self.assertTrue(self.page.locator("#other-run").is_disabled())
+        self.assertIn("not in the configured trusted origins",
+                      self.page.locator("#other-status").inner_text())
+
     def mount_concentration_workflow(self, snapshot, result, signed_in=True, url="https://tools.example.test/task",
                                      origins=None):
         self.page.evaluate("""async ({snapshot, result, signedIn, url, origins}) => {

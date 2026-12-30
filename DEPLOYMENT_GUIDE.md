@@ -58,9 +58,10 @@ task URL and add its exact HTTPS origin to `trustedWebToolOrigins`. Do not put
 credentials in either value. See `notebooks/README.md` for the tool contract and
 publication steps. A configured URL alone does not verify access or results.
 The current analysis notebooks do not create portal items. A separate
-Notebook-created output probe is disabled after an unverified-HTTPS warning;
-verify supported TLS, ownership, and sharing before adding Notebook portal
-writes. See `notebooks/README.md`.
+Notebook-created output probe is disabled after an unverified-HTTPS warning.
+Notebook TLS verification, output ownership, and sharing remain unverified; the
+user has deferred further investigation during development. See
+`notebooks/README.md`.
 
 The configured 80/20 group concentration tool is also owner-private. A
 synthetic known-result job, including a cutoff tie and missing value, was
@@ -73,6 +74,14 @@ values from a ready built-in synthetic working set, and reconciles the complete
 deployment, set `concentration8020WebToolUrl` and the shared
 `trustedWebToolOrigins` to the verified task URL and exact HTTPS origin; never
 put credentials in configuration. See `notebooks/README.md`.
+
+The synthetic descriptive-statistics prototype uses an owner-private Notebook web
+tool. A known-result synthetic fixture, invalid-input failure, and cancellation
+were verified; second-account access remains unverified. For another deployment,
+set `descriptiveStatisticsWebToolUrl` to the verified HTTPS task URL and add its
+exact origin to `trustedWebToolOrigins`. It submits only synthetic victim or
+suspect counts and reconciles the results. Publishing and running the web tool
+consumes ArcGIS credits.
 
 The map uses SDK components for its basemap gallery, layer list, feature details,
 home, zoom, and sketch tools. Sketch graphics are temporary and are not published

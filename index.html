@@ -156,6 +156,20 @@
             <p id="concentration-status" class="help-text" aria-live="polite">Configure a trusted HTTPS 80/20 Notebook web tool before running this analysis.</p>
             <div id="concentration-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
+          <calcite-block heading="Descriptive statistics" expanded>
+            <p class="help-text">Prototype: built-in synthetic data only. Summaries describe selected counts, not rates, causation, or future outcomes.</p>
+            <calcite-label>
+              Incident attribute
+              <calcite-select id="statistics-attribute">
+                <calcite-option value="victim_count" label="Victim count" selected></calcite-option>
+                <calcite-option value="suspect_count" label="Suspect count"></calcite-option>
+              </calcite-select>
+            </calcite-label>
+            <calcite-button id="statistics-run" kind="neutral" width="full" disabled>Run descriptive statistics</calcite-button>
+            <calcite-button id="statistics-cancel" kind="neutral" width="full" disabled>Cancel statistics job</calcite-button>
+            <p id="statistics-status" class="help-text" aria-live="polite"></p>
+            <div id="statistics-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>
