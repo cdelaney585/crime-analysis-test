@@ -1304,8 +1304,60 @@ function renderSummaryReport(report, title, fieldLabels, method) {
     `<table><caption>${escapeHtml(content.caption)}</caption><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
+function selectedReportRecords() {
+  const ids = $("working-feature-table").highlightIds?.toArray() || [];
+  if (!ids.length || ids.length > 100) {
+    throw new Error("Select 1 to 100 incidents in the applied feature table before exporting incident summaries.");
+  }
+  const records = new Map(appliedRecords.map((record) => [record.OBJECTID, record]));
+  if (records.size !== appliedRecords.length || new Set(ids).size !== ids.length ||
+      ids.some((id) => !records.has(id))) {
+    throw new Error("The selected incidents could not be verified in the applied working set.");
+  }
+  return ids.map((id) => records.get(id));
+}
+
+function renderIncidentSummaries(records) {
+  const printable = (value) => value == null || String(value).trim() === "" ? "Not available" : String(value);
+  return `<p class="caveat">Partial incident summaries: maps, photos, people and vehicle details, ` +
+    `related-record analysis, and fields not listed here are not included. Verify source records independently.</p>` +
+    records.map((record, index) => {
+      const fields = [
+        ["Incident ID", record.incident_id],
+        ["Working-set ID", record.OBJECTID],
+        ...(workingSet ? [["Source object ID", record.source_object_id]] : []),
+        ["Incident timestamp (UTC)", record.incident_date],
+        ["Crime type", record.crime_type],
+        ["Offense", record.offense],
+        ["District", record.district],
+        ["Location", record.location],
+        ["M.O.", record.mo],
+        ["Weapon", record.weapon],
+        ["Victim count", record.victim_count],
+        ["Suspect count", record.suspect_count]
+      ];
+      const rows = fields.map(([label, value]) =>
+        `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(printable(value))}</td></tr>`).join("");
+      return `<article class="incident-summary"><h2>Selected incident ${index + 1}</h2>` +
+        `<table><caption>Incident fields</caption><tbody>${rows}</tbody></table></article>`;
+    }).join("");
+}
+
 function exportPdfReport() {
   if (workingStatus !== "ready" || !appliedFilters) return;
+  const reportType = $("report-type").value;
+  let selectedRecords = null;
+  if (reportType === "incidents") {
+    try {
+      selectedRecords = selectedReportRecords();
+    } catch (error) {
+      showAlert(error.message, "warning");
+      return;
+    }
+  } else if (reportType !== "patterns") {
+    showAlert("Choose a supported report type.", "warning");
+    return;
+  }
   const start = appliedFilters.start;
   const end = appliedFilters.end;
   const crime = appliedFilters.crime;
@@ -1314,26 +1366,37 @@ function exportPdfReport() {
   const patternText = Array.from($("pattern-list").children, (card) =>
     `${card.querySelector("strong").textContent}: ${card.lastChild.textContent}`
   ).join("\n") || "No patterns detected.";
+  const title = selectedRecords ? "Selected Incident Summaries (partial)" : "Pattern Report";
+  const headingFields = [
+    ["Agency", $("report-agency").value],
+    ["Analyst", $("report-analyst").value],
+    ["Handling", $("report-banner").value]
+  ].filter(([, value]) => typeof value === "string" && value.trim())
+    .map(([label, value]) => `<strong>${escapeHtml(label)}:</strong> ${escapeHtml(value.trim())}<br>`).join("");
+  const reportContent = selectedRecords ? renderIncidentSummaries(selectedRecords) :
+    `<h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>` +
+    renderTemporalReport(getTemporalReport()) +
+    renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
+      { district: "District", crime_type: "Crime type", offense: "Offense description" },
+      "Descriptive counts of synthetic groups only. Top-fifth size is the ceiling of one fifth of observed groups; missing groups are excluded. This does not infer geography, rates, causation, or future outcomes, and is not vendor-equivalent.") +
+    renderSummaryReport(getStatisticsReport(), "Descriptive statistics",
+      { victim_count: "Victim count", suspect_count: "Suspect count" },
+      "Descriptive summaries of synthetic count values only; not rates, causation, or future outcomes.");
   const reportWindow = window.open("", "_blank");
   if (!reportWindow) {
     showAlert("Allow popups to export a PDF report.", "warning");
     return;
   }
-  reportWindow.document.write(`<!doctype html><html><head><title>Crime Pattern Report</title><style>
+  reportWindow.document.write(`<!doctype html><html><head><title>${escapeHtml(title)}</title><style>
     body{font-family:Arial,sans-serif;color:#141414;margin:40px} h1{color:#003B5C}
     .meta{border-bottom:1px solid #ccc;padding-bottom:12px}.caveat{background:#f2f2f2;padding:12px}
     table{border-collapse:collapse;margin:12px 0} th,td{border:1px solid #999;padding:4px;text-align:right}
     caption{text-align:left;font-weight:bold}.hourly{font-size:8px}.hourly th,.hourly td{padding:2px}
-  </style></head><body><h1>Crime Analysis Workbench — Pattern Report</h1>
-  <div class="meta"><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br><strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(workingSet ? workingSet.excludedMissingDate : 0)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
-  <h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>
-  ${renderTemporalReport(getTemporalReport())}
-  ${renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
-    { district: "District", crime_type: "Crime type", offense: "Offense description" },
-    "Descriptive counts of synthetic groups only. Top-fifth size is the ceiling of one fifth of observed groups; missing groups are excluded. This does not infer geography, rates, causation, or future outcomes, and is not vendor-equivalent.")}
-  ${renderSummaryReport(getStatisticsReport(), "Descriptive statistics",
-    { victim_count: "Victim count", suspect_count: "Suspect count" },
-    "Descriptive summaries of synthetic count values only; not rates, causation, or future outcomes.")}
+    .incident-summary th,.incident-summary td{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+    @media print{.incident-summary:not(:last-of-type){break-after:page}}
+  </style></head><body><h1>Crime Analysis Workbench — ${escapeHtml(title)}</h1>
+  <div class="meta">${headingFields}<strong>Created (UTC):</strong> ${escapeHtml(new Date().toISOString())}<br><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br>${selectedRecords ? `<strong>Selected incidents:</strong> ${selectedRecords.length}<br>` : ""}<strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(workingSet ? workingSet.excludedMissingDate : 0)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
+  ${reportContent}
   <p class="caveat"><strong>Caution:</strong> Exploratory analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
   <script>window.onload=()=>window.print()</script></body></html>`);
   reportWindow.document.close();

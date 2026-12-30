@@ -15,7 +15,7 @@ or emergency-response system.
 - ArcGIS user OAuth sign-in and sign-out
 - Private hosted feature service publishing for authorized signed-in users
 - Dark/light accessible theme modes
-- Browser print-to-PDF report
+- Browser print-to-PDF pattern report and partial selected-incident summaries
 - In-app help
 - Complete portal working-set loading with field mapping, sublayer selection, and paged feature transfer
 - Synthetic/portal map, feature table, charts, patterns, and reports based on the applied records
@@ -30,9 +30,12 @@ The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,
 and **Report** export.
 Analysis results remain in place when navigating between panes; changing the
-applied working set invalidates them. PDF reports include completed temporal,
+applied working set invalidates them. Pattern reports include completed temporal,
 concentration, and descriptive-statistics results for the current scope and
-options; search and near-repeat results are not included.
+options; search and near-repeat results are not included. Partial incident
+summaries export 1–100 selected records with limited fields, but omit maps,
+photos, people and vehicle details, and related-record analysis. Optional
+agency, analyst, and handling headings are not saved.
 
 ## Local setup
 

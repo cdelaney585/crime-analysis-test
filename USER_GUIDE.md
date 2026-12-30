@@ -146,17 +146,26 @@ Matches are descriptive and do not infer intent or guilt.
 
 ## Export
 
-Open **Report** on the right rail and select **Export PDF report**. The browser print dialog can save or print the report.
-The report identifies the date scope, incident count, detected summaries, and caution
-about exploratory use. It also lists the applied crime and text filters and, for
-a portal layer, its item ID and sublayer. Unapplied filter edits are not included.
-If a temporal profile has completed for the current working set and UTC offset,
-the report also includes its weekday/hour grid, daily timeline, excluded counts,
-fixed-offset method, and completion time. Completed 80/20 concentration and
-descriptive statistics results are also included, with their selected fields,
-tables, method notes, and completion times. Changing the working set or an
-analysis option removes the affected result from subsequent reports until it
-is run again. Search and near-repeat results are not included.
+Open **Report** on the right rail and choose a report type, then select **Export
+PDF report**. Allow popups; the browser print dialog can save or print the report.
+Both report types identify the applied date scope, crime and text filters, incident
+count, creation time, and source, including the item ID and sublayer for a portal
+layer. Optional agency, analyst, and handling headings apply to reports until
+changed or the page is reloaded; they are not saved. Unapplied filter edits are
+not included.
+
+The default **Pattern report** includes detected summaries and, when completed
+for the current working set and options, the temporal profile, 80/20 concentration,
+and descriptive statistics with their methods and completion times. Changing the
+working set or an analysis option removes the affected result from subsequent
+reports until it is run again. Search and near-repeat results are not included.
+
+For **Selected incident summaries (partial)**, select 1–100 incidents in the
+applied feature table before exporting. Changing the working set clears the
+selection. Each summary contains a limited set of incident fields; missing values
+are labeled rather than interpreted as zero. Maps, photos, people and vehicle
+details, related-record analysis, and unlisted fields are not included. Verify
+the source records independently; the summaries are not complete case reports.
 
 ## Load a portal layer
 

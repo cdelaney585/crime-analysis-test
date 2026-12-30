@@ -243,7 +243,29 @@
         </calcite-panel>
         <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
-          <p class="help-text">The report includes applied filters, incident count, detected patterns, and any completed temporal profile, 80/20 concentration, or descriptive statistics for the current working set and selected options. Search and near-repeat results are not included.</p>
+          <p class="help-text">Pattern reports include completed temporal, 80/20, and descriptive-statistics results for the current options. Incident summaries include selected records and limited fields; maps, photos, and related-record analysis are not included. Search and near-repeat results are not included.</p>
+          <calcite-label>
+            Report type
+            <calcite-select id="report-type">
+              <calcite-option value="patterns" label="Pattern report" selected></calcite-option>
+              <calcite-option value="incidents" label="Selected incident summaries (partial)"></calcite-option>
+            </calcite-select>
+          </calcite-label>
+          <calcite-block heading="Report heading (optional)">
+            <p class="help-text">These text headings apply to reports until changed or the page is reloaded; they are not saved.</p>
+            <calcite-label>
+              Agency name
+              <calcite-input id="report-agency" max-length="160"></calcite-input>
+            </calcite-label>
+            <calcite-label>
+              Analyst name
+              <calcite-input id="report-analyst" max-length="160"></calcite-input>
+            </calcite-label>
+            <calcite-label>
+              Handling banner
+              <calcite-input id="report-banner" max-length="160"></calcite-input>
+            </calcite-label>
+          </calcite-block>
           <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>

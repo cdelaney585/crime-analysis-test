@@ -994,6 +994,130 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("<strong>Sublayer:</strong> 0", result)
         self.assertNotIn("unapplied text", result)
 
+    def test_selected_incident_reports_require_a_bounded_current_selection(self):
+        result = self.page.evaluate("""() => {
+          const defaultType = document.getElementById('report-type').value;
+          document.getElementById('report-type').value = 'incidents';
+          let opens = 0;
+          let html = '';
+          window.open = () => {
+            opens++;
+            return {document: {write(value){ html = value; }, close(){}}};
+          };
+          document.getElementById('export-pdf').click();
+          const empty = document.getElementById('alert-message').textContent;
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          document.getElementById('apply-filter').click();
+          const records = crimeAnalysisDataFoundation.getSnapshot().records;
+          const ids = document.getElementById('working-feature-table').highlightIds;
+          ids.removeAll(); ids.addMany(records.slice(0, 101).map(record => record.OBJECTID));
+          document.getElementById('export-pdf').click();
+          const tooMany = document.getElementById('alert-message').textContent;
+          ids.removeAll(); ids.add(99999999);
+          document.getElementById('export-pdf').click();
+          const stale = document.getElementById('alert-message').textContent;
+          ids.removeAll(); ids.addMany(records.slice(0, 100).map(record => record.OBJECTID));
+          document.getElementById('export-pdf').click();
+          const count = new DOMParser().parseFromString(html, 'text/html')
+            .querySelectorAll('.incident-summary').length;
+          return {defaultType, empty, tooMany, stale, opens, count};
+        }""")
+        self.assertEqual(result["defaultType"], "patterns")
+        self.assertIn("Select 1 to 100 incidents", result["empty"])
+        self.assertIn("Select 1 to 100 incidents", result["tooMany"])
+        self.assertIn("could not be verified", result["stale"])
+        self.assertEqual(result["opens"], 1)
+        self.assertEqual(result["count"], 100)
+
+    def test_selected_incident_reports_include_only_selected_records_and_safe_headings(self):
+        result = self.page.evaluate("""() => {
+          const snapshot = crimeAnalysisDataFoundation.getSnapshot();
+          const selected = snapshot.records.slice(0, 2);
+          const ids = document.getElementById('working-feature-table').highlightIds;
+          ids.removeAll(); ids.addMany(selected.map(record => record.OBJECTID));
+          document.getElementById('report-type').value = 'incidents';
+          document.getElementById('report-agency').value = '<img src=x>';
+          document.getElementById('report-analyst').value = 'Analyst One';
+          document.getElementById('report-banner').value = 'Internal use';
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const articles = [...doc.querySelectorAll('.incident-summary')].map(article =>
+            Object.fromEntries([...article.querySelectorAll('tr')].map(row =>
+              [row.querySelector('th').textContent, row.querySelector('td').textContent])));
+          return {selected, articles, text: doc.body.textContent, images: doc.querySelectorAll('img').length};
+        }""")
+        self.assertEqual(len(result["articles"]), 2)
+        for record, article in zip(result["selected"], result["articles"]):
+            self.assertEqual(article["Incident ID"], record["incident_id"])
+            self.assertEqual(article["Working-set ID"], str(record["OBJECTID"]))
+            self.assertEqual(article["Incident timestamp (UTC)"], record["incident_date"])
+        self.assertIn("Selected Incident Summaries (partial)", result["text"])
+        self.assertIn("maps, photos", result["text"])
+        self.assertIn("<img src=x>", result["text"])
+        self.assertIn("Analyst One", result["text"])
+        self.assertIn("Internal use", result["text"])
+        self.assertEqual(result["images"], 0)
+
+    def test_incident_report_selection_is_cleared_after_filter_change(self):
+        result = self.page.evaluate("""() => {
+          const record = crimeAnalysisDataFoundation.getSnapshot().records[0];
+          const ids = document.getElementById('working-feature-table').highlightIds;
+          ids.removeAll(); ids.add(record.OBJECTID);
+          document.getElementById('report-type').value = 'incidents';
+          document.getElementById('text-filter').value = record.incident_id;
+          document.getElementById('apply-filter').click();
+          let opens = 0;
+          window.open = () => { opens++; };
+          document.getElementById('export-pdf').click();
+          return {selection: ids.toArray(), message: document.getElementById('alert-message').textContent, opens};
+        }""")
+        self.assertEqual(result["selection"], [])
+        self.assertIn("Select 1 to 100 incidents", result["message"])
+        self.assertEqual(result["opens"], 0)
+
+    def test_selected_portal_report_preserves_missing_counts_and_escapes_values(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""() => {
+          const Service = window.mockServiceClass;
+          window.mockServiceClass = class extends Service {
+            constructor() {
+              super();
+              this.fields.push({name: 'victim_count', type: 'integer'},
+                {name: 'suspect_count', type: 'integer'});
+            }
+            async queryObjectIds() { return [701, 5, 4, 3, 2]; }
+          };
+          window.fixture[0].attributes.OID = 701;
+          window.fixture[0].attributes.case_number = '<img src=x onerror=alert(1)>';
+          window.fixture[0].attributes.victim_count = null;
+          window.fixture[0].attributes.suspect_count = 0;
+        }""")
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        result = self.page.evaluate("""() => {
+          const ids = document.getElementById('working-feature-table').highlightIds;
+          const record = crimeAnalysisDataFoundation.getSnapshot().records
+            .find(item => item.source_object_id === 701);
+          ids.removeAll(); ids.add(record.OBJECTID);
+          document.getElementById('report-type').value = 'incidents';
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const rows = Object.fromEntries([...doc.querySelectorAll('.incident-summary tr')].map(row =>
+            [row.querySelector('th').textContent, row.querySelector('td').textContent]));
+          return {rows, text: doc.body.textContent, images: doc.querySelectorAll('img').length};
+        }""")
+        self.assertEqual(result["rows"]["Incident ID"], "<img src=x onerror=alert(1)>")
+        self.assertEqual(result["rows"]["Source object ID"], "701")
+        self.assertEqual(result["rows"]["Victim count"], "Not available")
+        self.assertEqual(result["rows"]["Suspect count"], "0")
+        self.assertIn("Item ID:", result["text"])
+        self.assertEqual(result["images"], 0)
+
     def test_signout_invalidates_and_restores_synthetic(self):
         self.install_service()
         result = self.page.evaluate("""async () => {
