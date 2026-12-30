@@ -47,6 +47,7 @@ let workingStatus = "loading";
 let snapshotRevision = 0;
 let getTemporalReport = () => null;
 let getLocalTemporalReport = () => null;
+let getBeforeAfterReport = () => null;
 let getConcentrationReport = () => null;
 let getStatisticsReport = () => null;
 let getFrequencyReport = () => null;
@@ -1360,6 +1361,26 @@ function renderSummaryReport(report, title, fieldLabels, method) {
     `<table><caption>${escapeHtml(content.caption)}</caption><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
+function renderBeforeAfterReport(report) {
+  if (!report) return "<p>No completed local before/after comparison is included.</p>";
+  const { values, counts } = report;
+  const percent = counts.percentChange === null
+    ? "undefined (before count is zero)" : `${counts.percentChange.toFixed(1)}%`;
+  return `<section><h2>Before/after incident counts (local descriptive)</h2>` +
+    `<p>Source: ${escapeHtml(report.sourceLabel)}. Mapped date field: ${escapeHtml(report.mappedField)}. ` +
+    `Completed: ${escapeHtml(report.createdAt)}.</p>` +
+    `<p>Before [${escapeHtml(values[0])}, ${escapeHtml(values[1])}): ${escapeHtml(counts.before)} incidents. ` +
+    `After [${escapeHtml(values[2])}, ${escapeHtml(values[3])}): ${escapeHtml(counts.after)} incidents. ` +
+    `Equal duration: ${escapeHtml(counts.durationSeconds)} seconds each. ` +
+    `Difference (after minus before): ${escapeHtml(counts.difference)}. Percent change: ${escapeHtml(percent)}.</p>` +
+    `<p>Applied records: ${escapeHtml(counts.total)}; valid timestamps outside both periods: ${escapeHtml(counts.outside)}; ` +
+    `missing/blank timestamps: ${escapeHtml(counts.missing)}; invalid timestamps: ${escapeHtml(counts.invalid)}.</p>` +
+    "<p>Descriptive counts only, not rates, causation, impact, or predictions. Source coverage and completeness are not verified; " +
+    "zero does not establish no incidents occurred. Applied filters can exclude records in either period and date filters exclude " +
+    "missing or invalid dates. Source normalization can turn invalid dates into blanks, so missing and invalid counts describe " +
+    "normalized applied records, not necessarily original values.</p></section>";
+}
+
 function selectedReportRecords() {
   const ids = $("working-feature-table").highlightIds?.toArray() || [];
   if (!ids.length || ids.length > 100) {
@@ -1466,6 +1487,7 @@ function exportPdfReport() {
     `<h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>` +
     renderTemporalReport(getTemporalReport()) +
     renderTemporalReport(getLocalTemporalReport(), "Local temporal profile", 366) +
+    renderBeforeAfterReport(getBeforeAfterReport()) +
     renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
       { district: "District", crime_type: "Crime type", offense: "Offense description" },
       "Descriptive counts of synthetic groups only. Top-fifth size is the ceiling of one fifth of observed groups; missing groups are excluded. This does not infer geography, rates, causation, or future outcomes, and is not vendor-equivalent.") +
@@ -1554,7 +1576,7 @@ async function initializeApp() {
     timeline: $("local-temporal-timeline")
   });
   getLocalTemporalReport = localTemporalWorkflow.getReport;
-  initializeBeforeAfterWorkflow({
+  const beforeAfterWorkflow = initializeBeforeAfterWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     beforeStart: $("before-after-before-start"),
     beforeEnd: $("before-after-before-end"),
@@ -1564,6 +1586,7 @@ async function initializeApp() {
     status: $("before-after-status"),
     results: $("before-after-results")
   });
+  getBeforeAfterReport = beforeAfterWorkflow.getReport;
   initializeAoristicWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,

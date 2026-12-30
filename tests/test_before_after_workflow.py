@@ -156,12 +156,40 @@ class BeforeAfterWorkflowTests(unittest.TestCase):
         self.assertIn(f": {expected['before']} incidents.", text)
         self.assertIn(f": {expected['after']} incidents.", text)
         self.assertIn(f"Applied records: {expected['total']:,}", text)
+        report = self.page.evaluate("""() => {
+          window.open = () => ({document: {write: value => {window.reportHtml = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          return new DOMParser().parseFromString(window.reportHtml, 'text/html').body.textContent;
+        }""")
+        self.assertIn("Before/after incident counts (local descriptive)", report)
+        self.assertIn(f": {expected['before']} incidents.", report)
+        self.assertIn(f": {expected['after']} incidents.", report)
+        self.assertIn("Source coverage and completeness are not verified", report)
+        zero_report = self.page.evaluate("""() => {
+          ['before-after-before-start', 'before-after-before-end',
+           'before-after-after-start', 'before-after-after-end'].forEach((id, i) => {
+            const input = document.getElementById(id);
+            input.value = ['1900-01-01T00:00:00Z', '1900-01-02T00:00:00Z',
+              '1900-01-02T00:00:00Z', '1900-01-03T00:00:00Z'][i];
+            input.dispatchEvent(new Event('input'));
+          });
+          document.getElementById('export-pdf').click();
+          const invalidated = window.reportHtml.includes('No completed local before/after comparison is included.');
+          document.getElementById('before-after-run').click();
+          document.getElementById('export-pdf').click();
+          return {invalidated, text:new DOMParser().parseFromString(window.reportHtml, 'text/html').body.textContent};
+        }""")
+        self.assertTrue(zero_report["invalidated"])
+        self.assertIn("Percent change: undefined (before count is zero)", zero_report["text"])
         self.page.evaluate("""() => {
           document.getElementById('start-date').value = '2000-01-01';
           document.getElementById('end-date').value = '2000-12-31';
           document.getElementById('apply-filter').click();
         }""")
         self.assertEqual(self.page.locator("#before-after-results").text_content(), "")
+        self.page.evaluate("document.getElementById('export-pdf').click()")
+        self.assertIn("No completed local before/after comparison is included.",
+                      self.page.evaluate("window.reportHtml"))
 
 
 if __name__ == "__main__":

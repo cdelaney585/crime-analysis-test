@@ -38,7 +38,7 @@ rail separates selected-feature **Details**, **Explore** charts and patterns,
 and **Report** export.
 Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. Pattern reports include completed temporal,
-concentration, and descriptive-statistics results for the current scope and
+before/after, concentration, and descriptive-statistics results for the current scope and
 options; hulls, aoristic, search and near-repeat results are not included. Partial incident
 summaries export 1–100 selected records with limited fields and a capped list of
 other records with matching location text; text matches do not verify a place

@@ -84,7 +84,12 @@ export function initializeBeforeAfterWorkflow({ getSnapshot, beforeStart, before
         paragraph.textContent = line;
         results.append(paragraph);
       }
-      report = { revision: snapshot.revision, values, counts };
+      report = {
+        revision: snapshot.revision, values, counts,
+        sourceLabel: snapshot.sourceLabel || "Applied working set",
+        mappedField: snapshot.mapping.incidentDate,
+        createdAt: new Date().toISOString()
+      };
       status.textContent = "Local descriptive comparison complete.";
     } catch (error) {
       results.replaceChildren();

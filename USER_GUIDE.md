@@ -102,8 +102,8 @@ missing/invalid normalized timestamps. Portal normalization can turn invalid
 source dates into blanks. Applied date filters use browser-local dates and can
 exclude records, including those without usable dates. Neither source coverage
 nor incident completeness is verified. Counts are not rates, impact, causation,
-or forecasts. Changing inputs or the applied working set clears the result;
-this independent local result is not included in the PDF report.
+or forecasts. Changing inputs or the applied working set clears the result.
+The Pattern report includes a completed comparison for the current scope.
 
 The **Temporal profile (synthetic Notebook)** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users
@@ -246,7 +246,7 @@ changed or the page is reloaded; they are not saved. Unapplied filter edits are
 not included.
 
 The default **Pattern report** includes detected summaries and, when completed
-for the current working set and options, both temporal profiles, 80/20 concentration,
+for the current working set and options, both temporal profiles, local before/after counts, 80/20 concentration,
 descriptive statistics, and frequency table with their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
 reports until it is run again. Hulls, aoristic, search, and near-repeat results
