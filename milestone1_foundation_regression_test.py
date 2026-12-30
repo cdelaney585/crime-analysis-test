@@ -420,6 +420,24 @@ class FoundationRegressionTests(unittest.TestCase):
             "document.getElementById('proximity-status').textContent.includes('completed')")
         self.assertIn("4 other incidents", self.page.locator("#proximity-results").inner_text())
         self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 4)
+        self.page.locator("#proximity-map").click()
+        map_result = self.page.evaluate("""() => {
+          const layer = document.getElementById('main-map').view.map.layers
+            .find(item => item.title === 'Temporary proximity results');
+          const layers = document.getElementById('main-map').view.map.layers;
+          return {visible: layer.visible, count: layer.graphics.length,
+            topmost: layers.indexOf(layer) === layers.length - 1,
+            styles: layer.graphics.toArray().map(graphic => graphic.symbol.style),
+            points: layer.graphics.toArray().map(graphic => [graphic.geometry.longitude, graphic.geometry.latitude]),
+            selected: document.getElementById('working-feature-table').highlightIds.toArray()};
+        }""")
+        self.assertTrue(map_result["visible"])
+        self.assertTrue(map_result["topmost"])
+        self.assertEqual(map_result["count"], 5)
+        self.assertEqual(map_result["styles"], ["square", "circle", "circle", "circle", "circle"])
+        self.assertAlmostEqual(map_result["points"][0][0], -86.999)
+        self.assertAlmostEqual(map_result["points"][0][1], 41)
+        self.assertEqual(map_result["selected"], [1])
         self.page.locator("#proximity-results tbody tr").first.locator("button").click()
         self.page.wait_for_function("""() =>
           document.getElementById('selected-features').features?.[0]?.attributes?.OBJECTID === 2""")
@@ -427,6 +445,11 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 0)
         self.assertTrue(self.page.evaluate("document.getElementById('proximity-run').disabled"))
+        self.assertEqual(self.page.evaluate("""() => {
+          const layer = document.getElementById('main-map').view.map.layers
+            .find(item => item.title === 'Temporary proximity results');
+          return [layer.visible, layer.graphics.length];
+        }"""), [False, 0])
 
     def test_proximity_time_limit_on_portal_fixture_counts_missing_dates(self):
         self.install_service_with_client_layer()

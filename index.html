@@ -186,6 +186,8 @@
               <calcite-input id="proximity-time" type="number" min="0" max="90000000" placeholder="No time filter"></calcite-input>
             </calcite-label>
             <calcite-button id="proximity-run" kind="neutral" width="full" disabled>Find nearby incidents</calcite-button>
+            <calcite-button id="proximity-map" kind="neutral" width="full" disabled>Show results on map</calcite-button>
+            <p class="help-text">The optional map display marks the origin with a blue square and up to 200 displayed matches with orange rings. Markers are temporary and do not change the selection.</p>
             <p id="proximity-status" class="help-text" aria-live="polite"></p>
             <div id="proximity-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>

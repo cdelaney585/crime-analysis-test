@@ -149,15 +149,25 @@ function renderResults(container, result, radius, maxTimeHours, revision, isCurr
 
 export function initializeProximitySearch({
   getSnapshot, isSnapshotCurrent, getSelectedIds, selectIncident, loadGeodetic,
-  originButton, runButton, distanceInput, timeInput, originStatus, status, results
+  setMapResults, originButton, runButton, mapButton, distanceInput, timeInput, originStatus, status, results
 }) {
   let origin = null;
   let generation = 0;
   let activeRun = null;
-  const updateControls = () => { runButton.disabled = !origin || !!activeRun; };
+  let completed = null;
+  let mapVisible = false;
+  const updateControls = () => {
+    runButton.disabled = !origin || !!activeRun;
+    mapButton.disabled = !completed || !!activeRun;
+  };
   const clearResults = () => {
     generation++;
+    completed = null;
+    mapVisible = false;
+    setMapResults(null);
+    mapButton.textContent = "Show results on map";
     results.replaceChildren();
+    updateControls();
   };
   const invalidateWorkingSet = () => {
     origin = null;
@@ -175,6 +185,31 @@ export function initializeProximitySearch({
       });
     }
   }
+  mapButton.addEventListener("click", () => {
+    if (!completed || !completed.isCurrent()) {
+      clearResults();
+      status.textContent = "The search is no longer current; run it again.";
+      return;
+    }
+    try {
+      if (mapVisible) {
+        setMapResults(null);
+        mapVisible = false;
+        mapButton.textContent = "Show results on map";
+        status.textContent = "Temporary proximity markers removed.";
+      } else {
+        setMapResults({
+          origin: completed.result.origin,
+          matches: completed.result.matches.slice(0, MAX_RESULTS)
+        });
+        mapVisible = true;
+        mapButton.textContent = "Hide results on map";
+        status.textContent = "Showing the origin and displayed matches on the map. Zoom to the search area if needed.";
+      }
+    } catch (error) {
+      status.textContent = `Proximity markers could not be updated: ${safeError(error)}`;
+    }
+  });
   originButton.addEventListener("click", () => {
     origin = null;
     clearResults();
@@ -229,6 +264,7 @@ export function initializeProximitySearch({
       const result = await findNearbyRecords(snapshot.records, origin.id, radius, maxTimeHours, loadGeodetic, isCurrent);
       if (!isCurrent() || !result) return;
       renderResults(results, result, radius, maxTimeHours, run.revision, isCurrent, selectIncident, status);
+      completed = { result, isCurrent };
       status.textContent = "Proximity search completed for the applied working set.";
     } catch (error) {
       if (isCurrent()) {

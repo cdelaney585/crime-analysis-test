@@ -27,6 +27,7 @@ let syntheticRecords = [];
 let syntheticLayer;
 let activeFeatureLayer;
 let sketchLayer;
+let proximityLayer;
 let selectionRequest = 0;
 let signedInCredential = null;
 let workingSetRequest = 0;
@@ -243,6 +244,8 @@ async function initializeArcGIS() {
   sketchLayer = new GraphicsLayer({ title: "Temporary sketches" });
   view.map.add(sketchLayer);
   $("map-sketch").layer = sketchLayer;
+  proximityLayer = new GraphicsLayer({ title: "Temporary proximity results", listMode: "hide", visible: false });
+  view.map.add(proximityLayer);
   mapElement.addEventListener("arcgisViewClick", selectMapFeatures);
 
   if (appConfig.appId.startsWith("REPLACE")) {
@@ -257,6 +260,26 @@ async function initializeArcGIS() {
   }
 
   checkSignIn();
+}
+
+function showProximityGraphics(result) {
+  if (!result) {
+    proximityLayer.visible = false;
+    proximityLayer.removeAll();
+    return;
+  }
+  const marker = (record, origin) => new Graphic({
+    geometry: new Point({ longitude: record.longitude, latitude: record.latitude, spatialReference: { wkid: 4326 } }),
+    symbol: origin
+      ? { type: "simple-marker", style: "square", size: 12, color: "#007ac2", outline: { color: "white", width: 2 } }
+      : { type: "simple-marker", style: "circle", size: 16, color: [0, 0, 0, 0], outline: { color: "#e65300", width: 2 } }
+  });
+  const graphics = [marker(result.origin, true), ...result.matches.map(({ record }) => marker(record, false))];
+  proximityLayer.visible = false;
+  proximityLayer.removeAll();
+  proximityLayer.addMany(graphics);
+  view.map.reorder(proximityLayer, view.map.layers.length - 1);
+  proximityLayer.visible = true;
 }
 
 async function checkSignIn() {
@@ -1556,8 +1579,10 @@ async function initializeApp() {
       Point,
       geodeticDistanceOperator: await window.$arcgis.import("@arcgis/core/geometry/operators/geodeticDistanceOperator.js")
     }),
+    setMapResults: showProximityGraphics,
     originButton: $("proximity-origin"),
     runButton: $("proximity-run"),
+    mapButton: $("proximity-map"),
     distanceInput: $("proximity-distance"),
     timeInput: $("proximity-time"),
     originStatus: $("proximity-origin-status"),

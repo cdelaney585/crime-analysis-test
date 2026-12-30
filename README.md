@@ -24,7 +24,7 @@ or emergency-response system.
 - Near-repeat interface prepared but disabled until its Notebook web tool is
   published and verified
 - Local geodesic proximity search around a selected incident, with an optional
-  absolute time-difference limit
+  absolute time-difference limit and temporary map markers for displayed results
 
 The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,

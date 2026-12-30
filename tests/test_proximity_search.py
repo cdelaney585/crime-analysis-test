@@ -45,6 +45,7 @@ class ProximitySearchTests(unittest.TestCase):
         self.page.evaluate("""async () => {
           document.body.innerHTML = `
             <button id="origin">Use selection</button><button id="run">Search</button>
+            <button id="map">Show results on map</button>
             <input id="distance" value="10"><input id="time" value="">
             <p id="origin-status"></p><p id="status"></p><div id="results"></div>`;
           const {initializeProximitySearch} = await import('/proximity-search.js');
@@ -56,6 +57,8 @@ class ProximitySearchTests(unittest.TestCase):
           ]};
           window.selected = [1];
           window.holdLoad = false;
+          window.mapped = null;
+          window.mapFailure = false;
           class Point { constructor(values) { Object.assign(this, values); } }
           const geodeticDistanceOperator = {
             isLoaded: () => true, async load() {},
@@ -69,11 +72,16 @@ class ProximitySearchTests(unittest.TestCase):
             selectIncident: async (id, revision, current) => {
               if (current()) window.opened = {id, revision};
             },
+            setMapResults: result => {
+              if (result && window.mapFailure) throw new Error('Map unavailable');
+              window.mapped = result;
+            },
             loadGeodetic: async () => {
               if (window.holdLoad) await new Promise(resolve => {window.releaseLoad = resolve;});
               return {Point, geodeticDistanceOperator};
             },
             originButton: document.querySelector('#origin'), runButton: document.querySelector('#run'),
+            mapButton: document.querySelector('#map'),
             distanceInput: document.querySelector('#distance'), timeInput: document.querySelector('#time'),
             originStatus: document.querySelector('#origin-status'),
             status: document.querySelector('#status'), results: document.querySelector('#results')
@@ -162,6 +170,42 @@ class ProximitySearchTests(unittest.TestCase):
         self.assertIn("250 other incidents", self.page.locator("#results").inner_text())
         self.assertIn("nearest 200", self.page.locator("#results").inner_text())
         self.assertEqual(self.page.locator("#results tbody tr").count(), 200)
+
+    def test_map_display_is_capped_optional_and_cleared_on_invalidation(self):
+        self.install_workflow()
+        self.page.evaluate("""() => {
+          window.snapshot.records = Array.from({length: 251}, (_, index) =>
+            ({OBJECTID: index + 1, incident_id: `I${index}`, longitude: 0, latitude: 0}));
+        }""")
+        self.page.locator("#origin").click()
+        self.page.locator("#run").click()
+        self.page.wait_for_function("!document.querySelector('#map').disabled")
+        self.assertIsNone(self.page.evaluate("window.mapped"))
+        self.page.locator("#map").click()
+        self.assertEqual(self.page.evaluate("window.mapped.origin.OBJECTID"), 1)
+        self.assertEqual(self.page.evaluate("window.mapped.matches.length"), 200)
+        self.assertEqual(self.page.evaluate("window.mapped.matches[199].record.OBJECTID"), 201)
+        self.page.locator("#map").click()
+        self.assertIsNone(self.page.evaluate("window.mapped"))
+        self.page.locator("#map").click()
+        self.page.locator("#distance").fill("5")
+        self.assertIsNone(self.page.evaluate("window.mapped"))
+        self.assertTrue(self.page.locator("#map").is_disabled())
+
+    def test_map_display_rejects_stale_results_and_reports_errors(self):
+        self.install_workflow()
+        self.page.locator("#origin").click()
+        self.page.locator("#run").click()
+        self.page.wait_for_function("!document.querySelector('#map').disabled")
+        self.page.evaluate("window.mapFailure = true")
+        self.page.locator("#map").click()
+        self.assertIn("Map unavailable", self.page.locator("#status").inner_text())
+        self.assertIsNone(self.page.evaluate("window.mapped"))
+        self.page.evaluate("document.querySelector('#distance').value = '2'")
+        self.page.locator("#map").click()
+        self.assertIn("no longer current", self.page.locator("#status").inner_text())
+        self.assertTrue(self.page.locator("#map").is_disabled())
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
 
     def test_invalid_records_limits_and_distance_errors_fail_closed(self):
         result = self.page.evaluate("""async () => {
