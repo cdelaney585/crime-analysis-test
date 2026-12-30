@@ -74,6 +74,7 @@ export function initializeTemporalWorkflow({
   runButton, cancelButton, offsetInput, status, summary, grid, timeline
 }) {
   let activeRun = null;
+  let reportResult = null;
   let configurationError = "";
   try {
     validateWebToolUrl(toolUrl, trustedOrigins);
@@ -88,6 +89,7 @@ export function initializeTemporalWorkflow({
     cancelButton.disabled = !activeRun?.job;
   };
   const clearResult = () => {
+    reportResult = null;
     summary.textContent = "";
     grid.replaceChildren();
     timeline.replaceChildren();
@@ -186,6 +188,12 @@ export function initializeTemporalWorkflow({
         `${profile.summary.missing_timestamps.toLocaleString()} missing and ` +
         `${profile.summary.invalid_records.toLocaleString()} invalid. ` +
         `Fixed UTC offset: ${parameters.timezone_offset_minutes} minutes; daylight-saving changes are not applied.`;
+      reportResult = {
+        revision: run.revision,
+        sourceLabel: snapshot.sourceLabel,
+        createdAt: new Date().toISOString(),
+        profile
+      };
       status.textContent = `Temporal profile completed for ${snapshot.sourceLabel}.`;
     } catch (error) {
       if (run.invalidated) {
@@ -202,4 +210,14 @@ export function initializeTemporalWorkflow({
   });
   invalidate();
   updateControls();
+  return {
+    getReport() {
+      const current = getSnapshot();
+      const offsetText = String(offsetInput.value ?? "").trim();
+      return reportResult && isSignedIn() && current?.status === "ready" && !current.incomplete &&
+        current.source === "synthetic" && current.revision === reportResult.revision &&
+        /^-?\d+$/.test(offsetText) && Number(offsetText) === reportResult.profile.timezone_offset_minutes
+        ? reportResult : null;
+    }
+  };
 }

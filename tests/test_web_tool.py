@@ -251,7 +251,7 @@ class WebToolTests(unittest.TestCase):
             },
             async fetchResultData() { return {value: JSON.stringify(profile)}; }
           };
-          initializeTemporalWorkflow({
+          window.temporalWorkflow = initializeTemporalWorkflow({
             getSnapshot: () => window.testSnapshot,
             isSignedIn: () => true,
             loadGeoprocessor: async () => ({submitJob: async () => job}),
@@ -268,11 +268,18 @@ class WebToolTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#grid tbody td").count(), 168)
         self.assertIn("2024-01-01", self.page.locator("#timeline").inner_text())
         self.assertIn("1 valid", self.page.locator("#summary").inner_text())
+        self.assertEqual(self.page.evaluate("window.temporalWorkflow.getReport().profile.summary.valid_records"), 1)
+        self.page.evaluate("window.testSnapshot.incomplete = true")
+        self.assertIsNone(self.page.evaluate("window.temporalWorkflow.getReport()"))
+        self.page.evaluate("window.testSnapshot.incomplete = false; window.testSnapshot.revision++")
+        self.assertIsNone(self.page.evaluate("window.temporalWorkflow.getReport()"))
+        self.page.evaluate("window.testSnapshot.revision--")
 
         self.page.locator("#offset").fill("60")
         self.assertEqual(self.page.locator("#grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#timeline tbody tr").count(), 0)
         self.assertEqual(self.page.locator("#summary").inner_text(), "")
+        self.assertIsNone(self.page.evaluate("window.temporalWorkflow.getReport()"))
         self.page.locator("#offset").fill("0")
         self.page.evaluate("window.holdJob = true; window.jobReady = false;")
         self.page.locator("#run").click()

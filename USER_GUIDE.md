@@ -117,7 +117,11 @@ Open **Report** on the right rail and select **Export PDF report**. The browser 
 The report identifies the date scope, incident count, detected summaries, and caution
 about exploratory use. It also lists the applied crime and text filters and, for
 a portal layer, its item ID and sublayer. Unapplied filter edits are not included.
-The report does not include results from the synthetic web-tool analyses.
+If a temporal profile has completed for the current working set and UTC offset,
+the report also includes its weekday/hour grid, daily timeline, excluded counts,
+fixed-offset method, and completion time. Changing the working set or offset
+removes that profile from subsequent reports until it is run again. Other
+synthetic web-tool results are not included.
 
 ## Load a portal layer
 

@@ -35,6 +35,7 @@ let appliedRecords = [];
 let appliedFilters = null;
 let workingStatus = "loading";
 let snapshotRevision = 0;
+let getTemporalReport = () => null;
 
 function notifyWorkingSet() {
   snapshotRevision++;
@@ -1253,6 +1254,31 @@ function useSyntheticDataset() {
   showAlert("Synthetic dataset restored.");
 }
 
+function renderTemporalReport(report) {
+  if (!report) return "<p>No completed temporal profile is included.</p>";
+  const { profile } = report;
+  const header = Array.from({ length: 24 }, (_, hour) =>
+    `<th scope="col">${String(hour).padStart(2, "0")}</th>`).join("");
+  const rows = Array.from({ length: 7 }, (_, day) => {
+    const bins = profile.counts.slice(day * 24, (day + 1) * 24);
+    return `<tr><th scope="row">${escapeHtml(bins[0].weekday)}</th>` +
+      bins.map((bin) => `<td>${escapeHtml(bin.count)}</td>`).join("") + "</tr>";
+  }).join("");
+  const dailyRows = profile.daily_counts.map((bin) =>
+    `<tr><th scope="row">${escapeHtml(bin.date)}</th><td>${escapeHtml(bin.count)}</td></tr>`).join("");
+  const timeline = dailyRows
+    ? `<table><caption>Daily counts; dates without incidents are omitted</caption><thead><tr><th scope="col">Date</th><th scope="col">Incidents</th></tr></thead><tbody>${dailyRows}</tbody></table>`
+    : "<p>No valid timestamps in the applied working set.</p>";
+  const summary = profile.summary;
+  return `<section><h2>Temporal profile</h2>` +
+    `<p>Source: ${escapeHtml(report.sourceLabel)}. Completed: ${escapeHtml(report.createdAt)}. ` +
+    `Fixed UTC offset: ${escapeHtml(profile.timezone_offset_minutes)} minutes; daylight-saving changes are not applied. ` +
+    `${escapeHtml(summary.valid_records)} valid, ${escapeHtml(summary.missing_timestamps)} missing, ` +
+    `${escapeHtml(summary.invalid_records)} invalid.</p>` +
+    `<table class="hourly"><caption>Incident counts by weekday and hour</caption><thead><tr><th scope="col">Weekday</th>${header}</tr></thead><tbody>${rows}</tbody></table>` +
+    `${timeline}</section>`;
+}
+
 function exportPdfReport() {
   if (workingStatus !== "ready" || !appliedFilters) return;
   const start = appliedFilters.start;
@@ -1271,9 +1297,12 @@ function exportPdfReport() {
   reportWindow.document.write(`<!doctype html><html><head><title>Crime Pattern Report</title><style>
     body{font-family:Arial,sans-serif;color:#141414;margin:40px} h1{color:#003B5C}
     .meta{border-bottom:1px solid #ccc;padding-bottom:12px}.caveat{background:#f2f2f2;padding:12px}
+    table{border-collapse:collapse;margin:12px 0} th,td{border:1px solid #999;padding:4px;text-align:right}
+    caption{text-align:left;font-weight:bold}.hourly{font-size:8px}.hourly th,.hourly td{padding:2px}
   </style></head><body><h1>Crime Analysis Workbench — Pattern Report</h1>
   <div class="meta"><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br><strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(workingSet ? workingSet.excludedMissingDate : 0)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
   <h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>
+  ${renderTemporalReport(getTemporalReport())}
   <p class="caveat"><strong>Caution:</strong> Exploratory analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
   <script>window.onload=()=>window.print()</script></body></html>`);
   reportWindow.document.close();
@@ -1312,7 +1341,7 @@ async function initializeApp() {
     getFilteredRecords: () => appliedRecords.map((record) => ({ ...record })),
     getMapping: () => (mappingState ? { ...mappingState.mappings } : {})
   });
-  initializeTemporalWorkflow({
+  const temporalWorkflow = initializeTemporalWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,
     loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
@@ -1326,6 +1355,7 @@ async function initializeApp() {
     grid: $("temporal-grid"),
     timeline: $("temporal-timeline")
   });
+  getTemporalReport = temporalWorkflow.getReport;
   initializeConcentrationWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,

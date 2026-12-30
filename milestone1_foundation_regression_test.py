@@ -268,10 +268,29 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("window.submittedUrl"), "https://tools.example.test/task")
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 168)
         self.assertGreater(self.page.locator("#temporal-timeline tbody tr").count(), 0)
+        report = self.page.evaluate("""() => {
+          window.open = () => ({document: {write: value => {window.reportHtml = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const doc = new DOMParser().parseFromString(window.reportHtml, 'text/html');
+          return {
+            text: doc.body.textContent,
+            hourly: [...doc.querySelectorAll('.hourly tbody td')].map(cell => cell.textContent),
+            daily: [...doc.querySelectorAll('table:not(.hourly) tbody tr')].map(row => row.textContent),
+            uiHourly: [...document.querySelectorAll('#temporal-grid tbody td')].map(cell => cell.textContent),
+            uiDaily: [...document.querySelectorAll('#temporal-timeline tbody tr')].map(row => row.textContent)
+          };
+        }""")
+        self.assertIn("Temporal profile", report["text"])
+        self.assertIn("Fixed UTC offset: 0 minutes", report["text"])
+        self.assertIn("daylight-saving changes are not applied", report["text"])
+        self.assertEqual(report["hourly"], report["uiHourly"])
+        self.assertEqual(report["daily"], report["uiDaily"])
         self.page.evaluate("document.getElementById('analysis-action').click()")
         self.page.locator("#temporal-offset input").fill("60")
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#temporal-summary").inner_text(), "")
+        self.page.evaluate("document.getElementById('export-pdf').click()")
+        self.assertIn("No completed temporal profile is included.", self.page.evaluate("window.reportHtml"))
         self.page.locator("#temporal-offset input").fill("0")
         self.page.locator("#temporal-run").click()
         self.page.wait_for_function(
@@ -279,6 +298,8 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#temporal-timeline tbody tr").count(), 0)
+        self.page.evaluate("document.getElementById('export-pdf').click()")
+        self.assertIn("No completed temporal profile is included.", self.page.evaluate("window.reportHtml"))
 
     def test_80_20_analysis_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")
