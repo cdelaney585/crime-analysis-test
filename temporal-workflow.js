@@ -96,7 +96,7 @@ export function initializeTemporalWorkflow({
     clearResult();
     if (activeRun) {
       activeRun.invalidated = true;
-      status.textContent = "The working set changed. The previous job is still running; its result will not be used.";
+      status.textContent = "The working set or UTC offset changed. The previous job is still running; its result will not be used.";
     } else {
       status.textContent = configured
         ? "Run a temporal profile for the applied working set."
@@ -105,6 +105,10 @@ export function initializeTemporalWorkflow({
   };
 
   document.addEventListener("working-set-changed", invalidate);
+  offsetInput.addEventListener("input", invalidate);
+  offsetInput.addEventListener("calciteInputInput", invalidate);
+  offsetInput.addEventListener("change", invalidate);
+  offsetInput.addEventListener("calciteInputChange", invalidate);
   cancelButton.addEventListener("click", async () => {
     const run = activeRun;
     if (!run?.job) return;
@@ -152,7 +156,7 @@ export function initializeTemporalWorkflow({
     try {
       const geoprocessor = await loadGeoprocessor();
       if (run.invalidated || !isSignedIn() || getSnapshot()?.revision !== run.revision) {
-        status.textContent = "The working set changed before the job was submitted.";
+        status.textContent = "The working set or UTC offset changed before the job was submitted.";
         return;
       }
       const result = await runWebTool({
@@ -170,7 +174,7 @@ export function initializeTemporalWorkflow({
         return;
       }
       if (run.invalidated || getSnapshot()?.revision !== run.revision) {
-        status.textContent = "The working set changed; the previous result was discarded.";
+        status.textContent = "The working set or UTC offset changed; the previous result was discarded.";
         return;
       }
       const profile = parseTemporalProfile(
@@ -185,7 +189,7 @@ export function initializeTemporalWorkflow({
       status.textContent = `Temporal profile completed for ${snapshot.sourceLabel}.`;
     } catch (error) {
       if (run.invalidated) {
-        status.textContent = "The working set changed; the previous job result was discarded.";
+        status.textContent = "The working set or UTC offset changed; the previous job result was discarded.";
       } else if (run.cancelRequested) {
         status.textContent = "The temporal job was cancelled or cancellation was requested; no result was used.";
       } else {

@@ -73,7 +73,7 @@ need authorized access and the run-web-tools privilege. Runs consume ArcGIS
 credits. Sign in, enter a fixed UTC offset in minutes, and select **Run temporal profile**. Its
 weekday/hour table uses that offset for every incident; it does not account for
 daylight-saving changes. Its daily timeline lists only dates with incidents.
-Applying filters or changing the source clears the result.
+Applying filters, changing the source, or editing the UTC offset clears the result.
 Only timestamps are sent to the configured tool.
 
 The **80/20 group concentration** prototype also uses an owner-private web tool
