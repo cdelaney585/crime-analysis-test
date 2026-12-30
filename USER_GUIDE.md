@@ -98,6 +98,19 @@ values. Missing counts are reported. The control is disabled until a trusted
 tool is configured; runs consume ArcGIS credits and require access to that tool.
 Changing the working set or attribute clears prior results.
 
+The experimental **Near-repeat pair analysis** is unavailable until its
+Notebook is published and its trusted web-tool URL is configured. Once enabled,
+it accepts only 2–250 complete built-in synthetic events in WGS 84 / UTM zone
+16N; no events are sampled or dropped. The app projects coordinates to meters,
+uses supplied half-open distance and time-lag bins, and checks observed pair
+counts and p-value arithmetic against the inputs. It does not independently
+rerun the permutations. The conditional time-label null assumes exchangeability
+over fixed locations, without adjusting for underlying risk; results are
+one-sided, Monte Carlo estimates and unadjusted for multiple testing. Distances
+are subject to projection distortion. This is not a forecast, causal finding,
+risk score, or a method verified equivalent to another product. Runs consume
+ArcGIS credits. Changing the working set or any parameter clears results.
+
 ## Search synthetic narratives
 
 Open **Search** on the left rail. **Synthetic narrative search** searches the built-in synthetic M.O. field.
@@ -125,7 +138,7 @@ fixed-offset method, and completion time. Completed 80/20 concentration and
 descriptive statistics results are also included, with their selected fields,
 tables, method notes, and completion times. Changing the working set or an
 analysis option removes the affected result from subsequent reports until it
-is run again. Narrative search results are not included.
+is run again. Narrative search and near-repeat results are not included.
 
 ## Load a portal layer
 

@@ -103,7 +103,7 @@
         </calcite-panel>
         <calcite-panel id="analysis-pane" heading="Analyze counts and time" description="Run synthetic-data analysis tools" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close analysis tools"></calcite-action>
-          <p class="help-text">Choose Temporal profile, 80/20 group concentration, or Descriptive statistics below. Results use the applied working set; changing it clears prior results.</p>
+          <p class="help-text">Choose a tool below. Results use the applied working set; changing it clears prior results.</p>
           <calcite-block heading="Temporal profile" expanded>
             <p class="help-text">Prototype: built-in synthetic data only. Counts use a fixed UTC offset and do not adjust for daylight saving.</p>
             <calcite-label>
@@ -145,6 +145,30 @@
             <calcite-button id="statistics-cancel" kind="neutral" width="full" disabled>Cancel statistics job</calcite-button>
             <p id="statistics-status" class="help-text" aria-live="polite"></p>
             <div id="statistics-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
+          <calcite-block heading="Near-repeat pair analysis">
+            <p class="help-text">Experimental synthetic-only conditional permutation analysis for 2–250 complete events within UTM zone 16N. Distances are projected meters; time lags are seconds. No events are sampled or dropped. Each bin array must contain 2–11 strictly increasing edges starting at zero; intervals are [low, high). Runs consume ArcGIS credits.</p>
+            <p class="help-text">Unadjusted one-sided p-values assume exchangeable times over fixed locations; they do not adjust for risk or multiple tests. Not a forecast, causal finding, risk score, or verified vendor-equivalent method.</p>
+            <calcite-label>
+              Distance bin edges in meters (JSON array)
+              <calcite-input id="near-repeat-distance" value="[0,250,500,1000]"></calcite-input>
+            </calcite-label>
+            <calcite-label>
+              Time-lag bin edges in seconds (JSON array)
+              <calcite-input id="near-repeat-time" value="[0,86400,604800,2592000]"></calcite-input>
+            </calcite-label>
+            <calcite-label>
+              Permutations (1–499; subject to work limit)
+              <calcite-input id="near-repeat-permutations" type="number" min="1" max="499" step="1" value="99"></calcite-input>
+            </calcite-label>
+            <calcite-label>
+              Nonnegative random seed
+              <calcite-input id="near-repeat-seed" type="number" min="0" step="1" value="2026"></calcite-input>
+            </calcite-label>
+            <calcite-button id="near-repeat-run" kind="neutral" width="full" disabled>Run near-repeat analysis</calcite-button>
+            <calcite-button id="near-repeat-cancel" kind="neutral" width="full" disabled>Cancel near-repeat job</calcite-button>
+            <p id="near-repeat-status" class="help-text" aria-live="polite">Near-repeat is unavailable until its Notebook web tool is published and configured.</p>
+            <div id="near-repeat-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
         </calcite-panel>
         <calcite-panel id="narrative-pane" heading="Search synthetic narratives" description="Find literal phrases in M.O. text" hidden>
@@ -203,7 +227,7 @@
         </calcite-panel>
         <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
-          <p class="help-text">The report includes applied filters, incident count, detected patterns, and any completed temporal profile, 80/20 concentration, or descriptive statistics for the current working set and selected options. Narrative search results are not included.</p>
+          <p class="help-text">The report includes applied filters, incident count, detected patterns, and any completed temporal profile, 80/20 concentration, or descriptive statistics for the current working set and selected options. Narrative search and near-repeat results are not included.</p>
           <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>

@@ -21,12 +21,16 @@ or emergency-response system.
 - Synthetic/portal map, feature table, charts, patterns, and reports based on the applied records
 - Synthetic-only Notebook web-tool prototypes for temporal, concentration,
   descriptive statistics, and literal M.O. search
+- Near-repeat interface prepared but disabled until its Notebook web tool is
+  published and verified
 
 The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,
 and **Report** export.
 Analysis results remain in place when navigating between panes; changing the
-applied working set invalidates them. PDF reports do not include web-tool results.
+applied working set invalidates them. PDF reports include completed temporal,
+concentration, and descriptive-statistics results for the current scope and
+options; narrative search and near-repeat results are not included.
 
 ## Local setup
 

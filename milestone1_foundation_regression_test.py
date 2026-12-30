@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 from notebooks.concentration_80_20 import concentration_80_20
 from notebooks.descriptive_statistics import descriptive_statistics
 from notebooks.narrative_search import narrative_search
+from notebooks.near_repeat import near_repeat_analysis
 
 ROOT = Path(__file__).resolve().parent
 
@@ -381,6 +382,77 @@ class FoundationRegressionTests(unittest.TestCase):
         }""")
         self.assertIn("No completed result for 80/20 group concentration is included.",
                       self.page.evaluate("window.reportHtml"))
+
+    def test_near_repeat_is_disabled_until_published(self):
+        state = self.page.evaluate("""() => ({
+          disabled: document.getElementById('near-repeat-run').disabled,
+          status: document.getElementById('near-repeat-status').textContent
+        })""")
+        self.assertTrue(state["disabled"])
+        self.assertIn("published and configured", state["status"])
+
+    def test_near_repeat_control_uses_projected_synthetic_events(self):
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        source = source.replace("isSignedIn: () => !!signedInCredential",
+                                "isSignedIn: () => true")
+        source = source.replace(
+            'loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js")',
+            "loadGeoprocessor: async () => window.mockGeoprocessor")
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        config = config.replace("defaultSampleCount: 1000", "defaultSampleCount: 6")
+        config = re.sub(r'nearRepeatWebToolUrl: "[^"]*"',
+                        'nearRepeatWebToolUrl: "https://tools.example.test/task"', config)
+        config = re.sub(r"trustedWebToolOrigins: \[[^\]]*\]",
+                        'trustedWebToolOrigins: ["https://tools.example.test"]', config)
+        self.page.route("**/app.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=source))
+        self.page.route("**/config.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=config))
+        self.page.add_init_script("""(() => {
+          window.mockGeoprocessor = {async submitJob(url, parameters) {
+            window.nearRepeatSubmission = {url, parameters};
+            return {jobId: 'mock-near-repeat', jobStatus: 'job-succeeded',
+              async waitForJobCompletion() { return this; },
+              async fetchResultData(name) {
+                if (name !== 'analysis_json') throw new Error('Unexpected output requested');
+                return {value: window.mockNearRepeatOutput};
+              }};
+          }};
+        })();""")
+        self.page.reload()
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation")
+        self.page.evaluate("""() => {
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          document.getElementById('apply-filter').click();
+        }""")
+        projected = self.page.evaluate("""async () => {
+          const {projectNearRepeatRecords} = await import('/near-repeat-workflow.js');
+          const [Point, SpatialReference, projectOperator] = await window.$arcgis.import([
+            '@arcgis/core/geometry/Point.js', '@arcgis/core/geometry/SpatialReference.js',
+            '@arcgis/core/geometry/operators/projectOperator.js']);
+          return projectNearRepeatRecords(window.crimeAnalysisDataFoundation.getSnapshot().records,
+            async () => ({Point, SpatialReference, projectOperator}));
+        }""")
+        self.assertEqual(len(projected), 6)
+        result = near_repeat_analysis(json.dumps(projected), "[0,250,500,1000]",
+                                      "[0,86400,604800,2592000]", "meters", 99, 2026)
+        self.page.evaluate("(result) => { window.mockNearRepeatOutput = JSON.stringify(result); }", result)
+        self.page.evaluate("""() => {
+          document.getElementById('analysis-action').click();
+          document.querySelector('calcite-block[heading="Near-repeat pair analysis"]').expanded = true;
+        }""")
+        self.page.locator("#near-repeat-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('near-repeat-status').textContent.includes('completed')")
+        submission = self.page.evaluate("window.nearRepeatSubmission")
+        self.assertEqual(submission["url"], "https://tools.example.test/task")
+        self.assertEqual(submission["parameters"]["distance_unit"], "meters")
+        self.assertEqual(json.loads(submission["parameters"]["records_json"]), projected)
+        self.assertEqual(self.page.locator("#near-repeat-results tbody tr").count(), 9)
+        self.assertIn("unadjusted for multiple testing", self.page.locator("#near-repeat-results").inner_text())
+        self.page.locator("#near-repeat-seed input").fill("2027")
+        self.assertEqual(self.page.locator("#near-repeat-results tbody tr").count(), 0)
 
     def test_statistics_analysis_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")

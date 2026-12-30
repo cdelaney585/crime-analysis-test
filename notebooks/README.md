@@ -1,16 +1,15 @@
 # Notebook web tools
 
-These notebooks contain synthetic-data analysis methods. The temporal profile
-and 80/20 concentration prototypes have been published as owner-private ArcGIS
-Online web tools and tested with synthetic fixtures. Temporal failure and
-cancellation jobs were also verified. The other local notebooks are not deployed
-web tools until an authorized owner configures, publishes, and tests them.
+These notebooks contain synthetic-data analysis methods. The temporal profile,
+80/20 concentration, descriptive statistics, and narrative search prototypes
+have been published as owner-private ArcGIS Online web tools and tested with
+synthetic fixtures. The near-repeat Notebook has not been published.
 
 | Notebook | Inputs | Output |
 | --- | --- | --- |
 | `temporal_profile.ipynb` | `incidents_json` (String), `timezone_offset_minutes` (Long) | `profile_json` (String) |
 | `descriptive_statistics.ipynb` | `records_json` (String), `attribute` (String) | `statistics_json` (String) |
-| `near_repeat.ipynb` | Projected event records, distance/time bins, linear unit, permutation count and seed | `analysis_json` (String) |
+| `near_repeat.ipynb` | `records_json`, `distance_edges_json`, `time_edges_seconds_json`, `distance_unit` (String); `permutations`, `random_seed` (Long) | `analysis_json` (String) |
 | `narrative_search.ipynb` | Narrative records, literal include and exclude phrases, whole-word option, context length | `search_results_json` (String) |
 | `concentration_80_20.ipynb` | Synthetic records and explicit group attribute | `concentration_json` (String) |
 
@@ -120,3 +119,23 @@ validates its complete structure and reconciles every group and coverage count
 with the submitted synthetic records before showing a result. The UI explains
 cutoff ties, the top-fifth and 80% methods, and limitations. Web-tool executions
 consume credits. This prototype does not establish vendor equivalence.
+
+## Connecting the near-repeat prototype
+
+The near-repeat Notebook is not published. Publish it privately using its
+documented six-input, one-output contract, verify synthetic known-result,
+failure and cancellation jobs, then set `nearRepeatWebToolUrl` in `config.js`
+to the HTTPS task URL and add its exact origin to `trustedWebToolOrigins`.
+Remove local parameter defaults that would overwrite injected job values and
+insert the editor-generated output-writing cell. Do not copy credentials into
+the Notebook or configuration.
+
+The app only accepts 2–250 complete built-in synthetic events in UTM zone 16N.
+It projects WGS 84 coordinates to EPSG:32616 meters and sends only projected
+x/y and UTC timestamps, plus bin edges and permutation parameters. It checks
+observed pair counts and p-value arithmetic against the submitted events, but
+does not independently rerun the permutation draws. The conditional null,
+unadjusted multiple comparisons, coordinate distortion, and other limitations
+in the Notebook must be considered; this is not a forecast or verified
+vendor-equivalent method. Runs consume credits. Cross-account access and
+effective execution identity remain unverified.

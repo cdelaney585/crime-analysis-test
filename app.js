@@ -3,6 +3,7 @@ import { initializeTemporalWorkflow } from "./temporal-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
+import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -1403,6 +1404,28 @@ async function initializeApp() {
     results: $("statistics-results")
   });
   getStatisticsReport = statisticsWorkflow.getReport;
+  initializeNearRepeatWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    isSignedIn: () => !!signedInCredential,
+    loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
+    loadProjection: async () => {
+      const [SpatialReference, projectOperator] = await window.$arcgis.import([
+        "@arcgis/core/geometry/SpatialReference.js",
+        "@arcgis/core/geometry/operators/projectOperator.js"
+      ]);
+      return { Point, SpatialReference, projectOperator };
+    },
+    toolUrl: appConfig.nearRepeatWebToolUrl,
+    trustedOrigins: appConfig.trustedWebToolOrigins,
+    runButton: $("near-repeat-run"),
+    cancelButton: $("near-repeat-cancel"),
+    distanceInput: $("near-repeat-distance"),
+    timeInput: $("near-repeat-time"),
+    permutationsInput: $("near-repeat-permutations"),
+    seedInput: $("near-repeat-seed"),
+    status: $("near-repeat-status"),
+    results: $("near-repeat-results")
+  });
   initializeNarrativeSearchWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,
