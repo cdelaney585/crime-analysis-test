@@ -6,6 +6,7 @@ import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
+import { initializeLocalLexiconWorkflow } from "./local-lexicon-workflow.js";
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
 import { initializeProximitySearch } from "./proximity-search.js";
 import { initializeConvexHull } from "./convex-hull.js";
@@ -1645,6 +1646,14 @@ async function initializeApp() {
     status: $("narrative-status"),
     results: $("narrative-results"),
     selectRecord: selectNarrativeIncident
+  });
+  initializeLocalLexiconWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    termsInput: $("local-lexicon-terms"),
+    runButton: $("local-lexicon-run"),
+    status: $("local-lexicon-status"),
+    results: $("local-lexicon-results"),
+    selectIncident: selectWorkingIncident
   });
   initializeProximitySearch({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),

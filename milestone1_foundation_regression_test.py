@@ -459,6 +459,54 @@ class FoundationRegressionTests(unittest.TestCase):
           return [layer.visible, layer.graphics.length];
         }"""), [False, 0])
 
+    def test_local_lexicon_links_duplicate_portal_incident_labels_and_invalidates(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""() => {
+          const Original = window.mockServiceClass;
+          window.mockServiceClass = class extends Original {
+            constructor() {
+              super();
+              this.fields.push({name:'mo',type:'string'});
+              ['Red car', 'no car', '', 'carpet', 'red car'].forEach(
+                (text, index) => window.fixture[index].attributes.mo = text);
+            }
+          };
+        }""")
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        self.page.evaluate("""() => {
+          document.getElementById('narrative-action').click();
+          document.querySelector('calcite-block[heading="Local literal M.O. search"]').expanded = true;
+        }""")
+        self.page.locator("#local-lexicon-terms textarea").fill("car\nred car")
+        self.page.locator("#local-lexicon-run").click()
+        self.assertIn("3 matched at least one term", self.page.locator("#local-lexicon-results").inner_text())
+        self.assertIn("1 had missing or blank text", self.page.locator("#local-lexicon-results").inner_text())
+        rows = self.page.locator("#local-lexicon-results tbody tr")
+        self.assertEqual(rows.nth(0).locator("td").first.inner_text(), "3")
+        self.assertEqual(rows.nth(1).locator("td").first.inner_text(), "2")
+        self.assertIn("source object ID 1", rows.nth(0).locator("button").first.inner_text())
+        rows.nth(0).locator("button").first.click()
+        self.page.wait_for_function("""() =>
+          document.getElementById('selected-features').features?.[0]?.attributes?.OBJECTID === 1""")
+        self.page.locator("#local-lexicon-terms textarea").fill("other")
+        self.assertEqual(self.page.locator("#local-lexicon-results tbody tr").count(), 0)
+        self.page.locator("#local-lexicon-run").click()
+        self.page.evaluate("document.getElementById('apply-filter').click()")
+        self.assertEqual(self.page.locator("#local-lexicon-results tbody tr").count(), 0)
+
+    def test_local_lexicon_requires_mapped_mo(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        self.page.evaluate("""() => {
+          document.getElementById('narrative-action').click();
+          document.querySelector('calcite-block[heading="Local literal M.O. search"]').expanded = true;
+        }""")
+        self.page.locator("#local-lexicon-terms textarea").fill("car")
+        self.page.locator("#local-lexicon-run").click()
+        self.assertIn("no mapped field", self.page.locator("#local-lexicon-status").inner_text())
+
     def test_proximity_time_limit_on_portal_fixture_counts_missing_dates(self):
         self.install_service_with_client_layer()
         self.page.evaluate("""() => {

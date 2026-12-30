@@ -17,7 +17,7 @@ session. A loaded portal layer and its selected details are removed on sign-out.
 
 The left rail opens **Filters**, **Data**, **Sketch**, **Analyze** for spatial,
 temporal, concentration, and statistics tools, and **Search** for proximity
-and synthetic narrative search. The right rail offers **Details** for selected features, **Explore**
+and local or synthetic narrative search. The right rail offers **Details** for selected features, **Explore**
 for charts and patterns, and **Report** for PDF export. Select the active
 rail button or the pane's close button to close it. On a narrow screen, one pane
 opens over the map at a time; close it to see the map. Moving between panes
@@ -204,7 +204,23 @@ and time differences are rounded for display; filters use unrounded values.
 Capturing a new origin is explicit, so opening a result does not change it.
 Proximity does not establish a relationship or causation.
 
-## Search synthetic narratives
+## Search narrative text
+
+Open **Search** and expand **Local literal M.O. search** to search the mapped
+M.O. field of the complete applied synthetic or portal working set. Text stays
+in the browser and is not sent to a web tool. Enter 1–20 unique printable ASCII
+terms, one per line, up to 100 characters each; surrounding spaces are removed.
+Matching ignores ASCII letter case. Characters immediately outside a match
+must not be ASCII letters, digits, or underscores; non-ASCII characters are
+not treated as word characters or case-folded. The tool accepts up to 5,000
+records, 50,000 UTF-16 code units per M.O., and 400,000 code units total. It rejects
+oversized or invalid input rather than sampling. The table shows counts per term
+and up to 200 incident links total; counts include all matches. Duplicate incident
+labels are distinguished by working-set ID, with source object IDs when available.
+Missing/blank text is counted.
+Changing terms or the applied working set clears results. This is literal
+matching, not negation, extraction, identity resolution, or proof of intent.
+The result is not included in reports.
 
 Open **Search** on the left rail. **Synthetic narrative search** searches the built-in synthetic M.O. field.
 Enter up to 20 literal ASCII include phrases, one per line; a record matches

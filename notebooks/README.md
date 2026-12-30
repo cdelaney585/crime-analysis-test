@@ -4,8 +4,8 @@ These notebooks contain synthetic-data analysis methods. The temporal profile,
 80/20 concentration, descriptive statistics, narrative search, and aoristic
 prototypes have been published as owner-private ArcGIS Online web tools and tested
 with synthetic fixtures, as has a configured copy of the near-repeat Notebook.
-The square-grid and
-before/after count Notebooks are also local, unpublished prototypes; they are
+The square-grid, before/after count, and response-time Notebooks are local,
+unpublished prototypes; they are
 not yet integrated into the app.
 
 | Notebook | Inputs | Output |
@@ -18,6 +18,7 @@ not yet integrated into the app.
 | `concentration_80_20.ipynb` | Synthetic records and explicit group attribute | `concentration_json` (String) |
 | `spatial_grid_aggregation.ipynb` | Projected-meter synthetic points, cell size, grid origin | `aggregation_json` (String) |
 | `before_after_counts.ipynb` | Synthetic records, group field, equal-duration UTC periods, declared observation coverage | `result_json` (String) |
+| `response_time_summary.ipynb` | Synthetic call-received, first-dispatch, and first-arrival timestamps | `result_json` (String) |
 
 Each notebook describes its input schema, output, and assumptions; the
 web-tool notebooks also describe publication steps. Configure the matching
@@ -49,6 +50,9 @@ and bounds in JSON may be rounded to floating-point precision and should not
 be used to reconstruct exact cell membership. The before/after
 prototype compares equal-duration intervals and relies on caller-declared
 complete coverage; it cannot verify that coverage or establish causation.
+The response-time prototype reports descriptive elapsed intervals and separately
+counts missing, invalid, negative, and over-seven-day values. The caller must
+select and deduplicate events; no operational performance claim is implied.
 
 Each notebook embeds its corresponding Python implementation so it does not
 depend on the author's workspace. After changing an implementation, update its
@@ -63,6 +67,7 @@ python -m unittest discover -s tests -p test_narrative_search.py -v
 python -m unittest discover -s tests -p test_concentration_80_20.py -v
 python -m unittest discover -s tests -p test_spatial_grid_aggregation.py -v
 python -m unittest discover -s tests -p test_before_after_counts.py -v
+python -m unittest discover -s tests -p test_response_time_summary.py -v
 ```
 
 These local tests do not establish that a web tool is published, that its

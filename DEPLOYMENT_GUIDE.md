@@ -115,7 +115,7 @@ the SDK.
 
 Calcite shell panels and action bars provide the left and right rails. At widths
 of 1,100 pixels or less, panes overlay the map and only one can be open at a time.
-The left rail includes synthetic analysis and narrative search; the right rail
+The left rail includes local and synthetic analysis and narrative search; the right rail
 separates feature details, exploratory charts and patterns, and report export.
 Verify keyboard navigation and pane switching after upgrading Calcite.
 
