@@ -175,17 +175,18 @@
             <p id="statistics-status" class="help-text" aria-live="polite"></p>
             <div id="statistics-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
-          <calcite-block heading="Frequency table">
-            <p class="help-text">Count values locally in up to 10,000 applied records. Values are trimmed and grouped case-sensitively; missing values are counted separately. The table shows up to 200 values.</p>
+          <calcite-block heading="Frequency and group concentration (local)">
+            <p class="help-text">Count text values locally in up to 10,000 applied records. Values are trimmed and grouped case-sensitively; missing values are counted separately. The table shows up to 200 values. Location text does not establish a verified address or place.</p>
             <calcite-label>
               Incident attribute
               <calcite-select id="frequency-field">
                 <calcite-option value="crime_type" label="Crime type" selected></calcite-option>
                 <calcite-option value="offense" label="Offense description"></calcite-option>
                 <calcite-option value="district" label="District"></calcite-option>
+                <calcite-option value="location" label="Location text (not a verified address)"></calcite-option>
               </calcite-select>
             </calcite-label>
-            <calcite-button id="frequency-run" kind="neutral" width="full">Create frequency table</calcite-button>
+            <calcite-button id="frequency-run" kind="neutral" width="full">Create frequency and concentration</calcite-button>
             <p id="frequency-status" class="help-text" aria-live="polite"></p>
             <div id="frequency-results" class="concentration-results"></div>
           </calcite-block>

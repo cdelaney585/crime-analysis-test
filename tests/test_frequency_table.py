@@ -39,10 +39,10 @@ class FrequencyTableTests(unittest.TestCase):
         self.page.goto(f"http://127.0.0.1:{self.server.server_port}/tests/test_frequency_table.py")
         self.page.evaluate("""async () => {
           document.body.innerHTML = `<select id="field"><option value="crime_type">Crime type</option>
-            <option value="district">District</option></select><button id="run">Run</button>
+            <option value="district">District</option><option value="location">Location</option></select><button id="run">Run</button>
             <p id="status"></p><div id="results"></div>`;
           window.snapshot = {status: 'ready', revision: 1, sourceLabel: 'Fixture',
-            mapping: {crimeType: 'category', district: 'district'},
+            mapping: {crimeType: 'category', district: 'district', location: 'address'},
             records: [{crime_type:' A '}, {crime_type:'A'}, {crime_type:'a'},
               {crime_type:'<img src=x>'}, {crime_type:null}, {crime_type:'  '}]};
           const {initializeFrequencyTable} = await import('/frequency-table.js');
@@ -63,6 +63,8 @@ class FrequencyTableTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#results tbody tr").all_inner_texts(),
                          ["A\t2\t50%", "<img src=x>\t1\t25%", "a\t1\t25%"])
         self.assertEqual(self.page.locator("#results img").count(), 0)
+        self.assertIn("requires 3 highest-count values covering 4 records (100%)",
+                      self.page.locator("#results").inner_text())
         self.assertEqual(self.page.evaluate("window.workflow.getReport().content.rows.length"), 3)
 
     def test_reports_and_results_clear_on_scope_or_field_change(self):
@@ -117,3 +119,26 @@ class FrequencyTableTests(unittest.TestCase):
           catch (error) { return error.message; }
         }""")
         self.assertIn("supported frequency field", message)
+
+    def test_group_concentration_counts_ties_and_location_text(self):
+        self.page.evaluate("""() => {
+          window.snapshot.records = ['A','A','A','B','B','C','C','D','E','F', null]
+            .map(location => ({location}));
+        }""")
+        self.page.locator("#field").select_option("location")
+        self.page.locator("#run").click()
+        text = self.page.locator("#results").inner_text()
+        self.assertIn("10 of 11 applied records", text)
+        self.assertIn("top fifth is 2 of 6 distinct values", text)
+        self.assertIn("5 records (50% of nonblank records)", text)
+        self.assertIn("requires 4 highest-count values covering 8 records (80%)", text)
+        self.assertIn("A tie spans the top-fifth and 80% coverage cutoffs", text)
+        self.assertIn("not verified places", text)
+        self.assertIn("A tie spans the top-fifth and 80% coverage cutoffs",
+                      self.page.evaluate("window.workflow.getReport().content.notes.join(' ')"))
+
+    def test_all_missing_values_do_not_produce_concentration(self):
+        self.page.locator("#field").select_option("district")
+        self.page.locator("#run").click()
+        self.assertIn("No nonblank values; group concentration cannot be calculated.",
+                      self.page.locator("#results").inner_text())

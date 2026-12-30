@@ -1467,8 +1467,8 @@ function exportPdfReport() {
       { victim_count: "Victim count", suspect_count: "Suspect count" },
       "Descriptive summaries of synthetic count values only; not rates, causation, or future outcomes.") +
     renderSummaryReport(getFrequencyReport(), "Frequency table",
-      { district: "District", crime_type: "Crime type", offense: "Offense description" },
-      "Counts use all applied records, grouped by trimmed, case-sensitive values. The table displays at most 200 values. Percentages use nonblank records. Not rates, causation, or predictions.");
+      { district: "District", crime_type: "Crime type", offense: "Offense description", location: "Location text" },
+      "Counts use all applied records, grouped by trimmed, case-sensitive text values. The table displays at most 200 values. Percentages use nonblank records. Location text is not a verified address; these are not rates, causation, or predictions.");
   const reportWindow = window.open("", "_blank");
   if (!reportWindow) {
     showAlert("Allow popups to export a PDF report.", "warning");

@@ -129,16 +129,21 @@ values. Missing counts are reported. The control is disabled until a trusted
 tool is configured; runs consume ArcGIS credits and require access to that tool.
 Changing the working set or attribute clears prior results.
 
-The local **Frequency table** counts crime type, offense description, or
-district in the complete applied synthetic or portal working set of up to
-10,000 records. Map the chosen field under **Data** first and verify the
+The local **Frequency and group concentration** tool counts crime type, offense
+description, district, or location text in the complete applied synthetic or
+portal working set of up to 10,000 records. Map the chosen field under **Data**
+first and verify the
 mapping. Leading and trailing whitespace is removed; otherwise values are
 case-sensitive. Missing or blank values are counted separately. The table
 shows the 200 highest counts, with ties ordered by value; all records and
 groups contribute to the totals. A tie across the display cutoff is noted.
-Percentages use only nonblank records and
-are rounded. Changing the working set or attribute clears the result. Counts
-are descriptive, not rates, causation, or predictions.
+Percentages use only nonblank records and are rounded. It also reports the
+counts covered by the highest-count fifth of
+distinct values, rounding that group count up, and the fewest highest-count
+values covering at least 80% of nonblank records. It notes ties crossing either
+cutoff without selecting tied values. Location text is not a verified address
+or place. Changing the working set or attribute clears the result. Counts are
+descriptive, not rates, causation, or predictions.
 
 The experimental **Near-repeat pair analysis** is unavailable until its
 Notebook is published and its trusted web-tool URL is configured. Once enabled,

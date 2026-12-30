@@ -523,6 +523,39 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("document.getElementById('frequency-run').click()")
         self.assertIn("2 of 2 applied records", self.page.locator("#frequency-results").inner_text())
 
+    def test_portal_location_text_concentration_is_descriptive_and_reported(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""async () => {
+          const Original = window.mockServiceClass;
+          window.mockServiceClass = class extends Original {
+            constructor(...args) {
+              super(...args);
+              this.fields.push({name:'location', type:'string'});
+            }
+          };
+          [' A ', 'A', 'B', null, null].forEach((value, i) => {
+            window.fixture[i].attributes.location = value;
+          });
+          await window.testFoundation.loadPortalItem();
+          const field = document.getElementById('frequency-field');
+          field.value = 'location';
+          field.dispatchEvent(new CustomEvent('calciteSelectChange', {bubbles:true}));
+          document.getElementById('frequency-run').click();
+        }""")
+        text = self.page.locator("#frequency-results").inner_text()
+        self.assertIn("3 of 5 applied records", text)
+        self.assertIn("top fifth is 1 of 2 distinct values", text)
+        self.assertIn("2 records (66.7% of nonblank records)", text)
+        self.assertIn("not verified places", text)
+        report = self.page.evaluate("""() => {
+          window.open = () => ({document: {write: value => {window.reportHtml = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          return new DOMParser().parseFromString(window.reportHtml, 'text/html').body.textContent;
+        }""")
+        self.assertIn("Field: Location text", report)
+        self.assertIn("not a verified address", report)
+        self.assertIn("2 records (66.7% of nonblank records)", report)
+
     def test_local_temporal_profile_and_report_follow_portal_filters(self):
         self.install_service_with_client_layer()
         self.page.evaluate("""async () => {

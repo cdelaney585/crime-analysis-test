@@ -5,7 +5,8 @@ const MAX_GROUPS_SHOWN = 200;
 const FIELDS = {
   crime_type: { mapping: "crimeType", label: "Crime type" },
   offense: { mapping: "offense", label: "Offense description" },
-  district: { mapping: "district", label: "District" }
+  district: { mapping: "district", label: "District" },
+  location: { mapping: "location", label: "Location text" }
 };
 
 export function calculateFrequencies(snapshot, field) {
@@ -48,6 +49,31 @@ function percentage(count, total) {
     `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
 }
 
+function concentrationSummary(result) {
+  if (!result.valid) return "No nonblank values; group concentration cannot be calculated.";
+  const topCount = Math.ceil(result.groups.length / 5);
+  const topRecords = result.groups.slice(0, topCount).reduce((sum, group) => sum + group.count, 0);
+  const target = Math.ceil(result.valid * 4 / 5);
+  let minimumGroups = 0;
+  let covered = 0;
+  while (covered < target) {
+    covered += result.groups[minimumGroups].count;
+    minimumGroups++;
+  }
+  const tieSpans = (cutoff) => cutoff < result.groups.length &&
+    result.groups[cutoff - 1].count === result.groups[cutoff].count;
+  const ties = [];
+  if (tieSpans(topCount)) ties.push("top-fifth");
+  if (tieSpans(minimumGroups)) ties.push("80% coverage");
+  return `The top fifth is ${topCount.toLocaleString()} of ${result.groups.length.toLocaleString()} distinct values ` +
+    `(rounded up); their counts total ${topRecords.toLocaleString()} records (${percentage(topRecords, result.valid)} of nonblank records). ` +
+    `At least 80% of nonblank records requires ${minimumGroups.toLocaleString()} highest-count values ` +
+    `covering ${covered.toLocaleString()} records (${percentage(covered, result.valid)}). ` +
+    (ties.length ? `A tie spans the ${ties.join(" and ")} cutoff${ties.length > 1 ? "s" : ""}; ` +
+      "no tied value is designated as selected. " : "") +
+    "These are counts of text values, not verified places, rates, causation, or predictions.";
+}
+
 function renderFrequencies(container, result, sourceLabel) {
   const heading = document.createElement("h3");
   heading.textContent = "Frequency table";
@@ -65,6 +91,9 @@ function renderFrequencies(container, result, sourceLabel) {
   method.className = "help-text";
   method.textContent = "Values are trimmed and grouped case-sensitively. Percentages use nonblank records and are rounded. " +
     "Counts are descriptive, not rates, causation, or predictions. Verify the field mapping.";
+  const concentration = document.createElement("p");
+  concentration.className = "help-text";
+  concentration.textContent = concentrationSummary(result);
   const table = document.createElement("table");
   table.className = "concentration-results-table";
   const caption = document.createElement("caption");
@@ -87,7 +116,7 @@ function renderFrequencies(container, result, sourceLabel) {
     row.insertCell().textContent = group.count.toLocaleString();
     row.insertCell().textContent = percentage(group.count, result.valid);
   }
-  container.replaceChildren(heading, summary, method, table);
+  container.replaceChildren(heading, summary, method, concentration, table);
 }
 
 export function initializeFrequencyTable({ getSnapshot, fieldInput, runButton, status, results }) {
