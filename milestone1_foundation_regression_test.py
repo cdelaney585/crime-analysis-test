@@ -43,6 +43,7 @@ class FoundationRegressionTests(unittest.TestCase):
             "initializeApp().catch((error) => {",
             """window.testFoundation = {
               autoMapFields, normalizePortalFeature, retrieveCompleteFeatures, createSyntheticFeatureLayer,
+              updateChartsAndPatterns,
               loadPortalItem, applyMappingAndRefresh, applyCurrentDatasetFilters, selectMapFeatures, publishSyntheticLayer,
               setLayer: (layer) => { FeatureLayer = layer; },
               signIn: () => { signedInCredential = { userId: 'test', token: 'test-token' }; },
@@ -684,6 +685,21 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("Ambiguous", result["uncertainties"]["incidentDate"])
         self.assertIsNone(result["mappings"]["mo"])
         self.assertIsNone(result["mappings"]["incidentId"])
+
+    def test_grid_concentration_reports_the_cell_center(self):
+        patterns = self.page.evaluate("""() => {
+          testFoundation.updateChartsAndPatterns([
+            {latitude: 41.891, longitude: -87.641, incident_date: '', crime_type: '', district: ''}
+          ]);
+          const chicago = document.getElementById('pattern-list').textContent;
+          testFoundation.updateChartsAndPatterns([
+            {latitude: 90, longitude: 180, incident_date: '', crime_type: '', district: ''}
+          ]);
+          return {chicago, boundary: document.getElementById('pattern-list').textContent};
+        }""")
+        self.assertIn("0.02-degree latitude/longitude cell centered near 41.89, -87.65", patterns["chicago"])
+        self.assertIn("not a statistical hot spot", patterns["chicago"])
+        self.assertIn("cell centered near 89.99, 179.99", patterns["boundary"])
 
     def test_missing_portal_counts_are_not_converted_to_zero(self):
         result = self.page.evaluate("""async () => {

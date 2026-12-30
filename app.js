@@ -799,10 +799,12 @@ function getTimeBucket(dateText) {
   return "18–23";
 }
 
+const GRID_SIZE_DEGREES = 0.02;
+
 function gridKey(record) {
   if (!Number.isFinite(record.latitude) || !Number.isFinite(record.longitude)) return null;
-  const lat = (Math.floor(record.latitude / 0.02) * 0.02).toFixed(3);
-  const lon = (Math.floor(record.longitude / 0.02) * 0.02).toFixed(3);
+  const lat = (Math.min(Math.floor(record.latitude / GRID_SIZE_DEGREES), 90 / GRID_SIZE_DEGREES - 1) * GRID_SIZE_DEGREES).toFixed(3);
+  const lon = (Math.min(Math.floor(record.longitude / GRID_SIZE_DEGREES), 180 / GRID_SIZE_DEGREES - 1) * GRID_SIZE_DEGREES).toFixed(3);
   return `${lat},${lon}`;
 }
 
@@ -830,8 +832,8 @@ function updateChartsAndPatterns(records) {
   if (topGrid) {
     const [lat, lon] = topGrid[0].split(",");
     patterns.push({
-      title: "Recurring grid concentration",
-      detail: `${topGrid[1]} incidents fall in the grid centered near ${Number(lat).toFixed(2)}, ${Number(lon).toFixed(2)}.`
+      title: "Highest grid-cell count",
+      detail: `${topGrid[1]} incidents fall in a ${GRID_SIZE_DEGREES}-degree latitude/longitude cell centered near ${(Number(lat) + GRID_SIZE_DEGREES / 2).toFixed(2)}, ${(Number(lon) + GRID_SIZE_DEGREES / 2).toFixed(2)}. This descriptive count is not a statistical hot spot.`
     });
   }
 

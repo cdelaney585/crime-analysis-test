@@ -37,6 +37,7 @@ does not change the applied working set or clear analysis results.
 - **Points** shows an incident symbol for each record.
 - **Heat** shows relative concentration.
 - **Clusters** groups nearby incidents and displays the incident count in each cluster.
+  Neither view is a statistical hot-spot analysis.
 - Select an incident or cluster to see its details in **Selected features** on
   the right. When several features are selected, use the navigation controls in
   that section. Selecting an empty area clears the selection.
@@ -55,9 +56,12 @@ does not change the applied working set or clear analysis results.
 ## Review patterns
 
 Open **Explore** on the right rail for incident-type and time-of-day charts.
+The time-of-day chart uses the browser's local time zone.
 The pane also reports the most frequent crime type, highest district count, and the
 most populated grid concentration. These are descriptive summaries of the selected
 records, not causation claims or forecasts.
+Grid cells are 0.02 degrees in latitude and longitude; their counts are not
+statistical hot spots.
 
 ## Analyze counts and time
 
