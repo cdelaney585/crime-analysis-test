@@ -45,8 +45,9 @@ export function calculateFrequencies(snapshot, field) {
 
 function percentage(count, total) {
   const value = count * 100 / total;
-  return value > 0 && value < 0.05 ? "<0.1%" :
-    `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
+  if (value > 0 && value < 0.05) return "<0.1%";
+  if (value < 100 && value >= 99.95) return ">99.9%";
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
 }
 
 function concentrationSummary(result) {
@@ -90,6 +91,7 @@ function renderFrequencies(container, result, sourceLabel) {
   const method = document.createElement("p");
   method.className = "help-text";
   method.textContent = "Values are trimmed and grouped case-sensitively. Percentages use nonblank records and are rounded. " +
+    "Cumulative percentages follow the displayed value order; equal counts have no meaningful rank. " +
     "Counts are descriptive, not rates, causation, or predictions. Verify the field mapping.";
   const concentration = document.createElement("p");
   concentration.className = "help-text";
@@ -100,14 +102,16 @@ function renderFrequencies(container, result, sourceLabel) {
   caption.textContent = `${result.definition.label} frequencies, ranked by count`;
   table.append(caption);
   const header = table.createTHead().insertRow();
-  for (const label of ["Value", "Records", "Percent of nonblank records"]) {
+  for (const label of ["Value", "Records", "Percent of nonblank records", "Cumulative percent of nonblank records"]) {
     const cell = document.createElement("th");
     cell.scope = "col";
     cell.textContent = label;
     header.append(cell);
   }
   const body = table.createTBody();
+  let cumulative = 0;
   for (const group of result.groups.slice(0, MAX_GROUPS_SHOWN)) {
+    cumulative += group.count;
     const row = body.insertRow();
     const name = document.createElement("th");
     name.scope = "row";
@@ -115,6 +119,7 @@ function renderFrequencies(container, result, sourceLabel) {
     row.append(name);
     row.insertCell().textContent = group.count.toLocaleString();
     row.insertCell().textContent = percentage(group.count, result.valid);
+    row.insertCell().textContent = percentage(cumulative, result.valid);
   }
   container.replaceChildren(heading, summary, method, concentration, table);
 }

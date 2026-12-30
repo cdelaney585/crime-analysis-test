@@ -555,6 +555,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("Field: Location text", report)
         self.assertIn("not a verified address", report)
         self.assertIn("2 records (66.7% of nonblank records)", report)
+        self.assertIn("Cumulative percent of nonblank records", report)
 
     def test_local_temporal_profile_and_report_follow_portal_filters(self):
         self.install_service_with_client_layer()

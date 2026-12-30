@@ -61,7 +61,7 @@ class FrequencyTableTests(unittest.TestCase):
         self.assertIn("4 of 6 applied records", self.page.locator("#results").inner_text())
         self.assertIn("2 are missing or blank", self.page.locator("#results").inner_text())
         self.assertEqual(self.page.locator("#results tbody tr").all_inner_texts(),
-                         ["A\t2\t50%", "<img src=x>\t1\t25%", "a\t1\t25%"])
+                         ["A\t2\t50%\t50%", "<img src=x>\t1\t25%\t75%", "a\t1\t25%\t100%"])
         self.assertEqual(self.page.locator("#results img").count(), 0)
         self.assertIn("requires 3 highest-count values covering 4 records (100%)",
                       self.page.locator("#results").inner_text())
@@ -106,7 +106,7 @@ class FrequencyTableTests(unittest.TestCase):
         self.assertIn("201 distinct values; showing 200", text)
         self.assertIn("A tie spans the display cutoff", text)
         self.assertEqual(self.page.locator("#results tbody tr").count(), 200)
-        self.assertEqual(self.page.locator("#results tbody tr").nth(1).locator("td").last.inner_text(), "<0.1%")
+        self.assertEqual(self.page.locator("#results tbody tr").nth(1).locator("td").nth(1).inner_text(), "<0.1%")
         self.page.evaluate("window.snapshot.records.push({crime_type:'overflow'})")
         self.page.locator("#run").click()
         self.assertIn("at most 10,000", self.page.locator("#status").inner_text())
@@ -142,3 +142,13 @@ class FrequencyTableTests(unittest.TestCase):
         self.page.locator("#run").click()
         self.assertIn("No nonblank values; group concentration cannot be calculated.",
                       self.page.locator("#results").inner_text())
+
+    def test_rounding_does_not_display_a_partial_share_as_complete(self):
+        self.page.evaluate("""() => {
+          window.snapshot.records = Array.from({length: 10000}, (_, i) =>
+            ({crime_type: i < 9999 ? 'common' : 'rare'}));
+        }""")
+        self.page.locator("#run").click()
+        self.assertEqual(self.page.locator("#results tbody tr").first.locator("td").all_inner_texts(),
+                         ["9,999", ">99.9%", ">99.9%"])
+        self.assertEqual(self.page.locator("#results tbody tr").last.locator("td").last.inner_text(), "100%")

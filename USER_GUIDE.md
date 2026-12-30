@@ -139,8 +139,9 @@ mapping. Leading and trailing whitespace is removed; otherwise values are
 case-sensitive. Missing or blank values are counted separately. The table
 shows the 200 highest counts, with ties ordered by value; all records and
 groups contribute to the totals. A tie across the display cutoff is noted.
-Percentages use only nonblank records and are rounded. It also reports the
-counts covered by the highest-count fifth of
+Percentages and cumulative percentages use only nonblank records and are
+rounded. Cumulative values follow the displayed order; ties have no meaningful
+rank. The tool also reports the counts covered by the highest-count fifth of
 distinct values, rounding that group count up, and the fewest highest-count
 values covering at least 80% of nonblank records. It notes ties crossing either
 cutoff without selecting tied values. Location text is not a verified address
