@@ -45,7 +45,7 @@ class FoundationRegressionTests(unittest.TestCase):
             "initializeApp().catch((error) => {",
             """window.testFoundation = {
               autoMapFields, normalizePortalFeature, retrieveCompleteFeatures, createSyntheticFeatureLayer,
-              updateChartsAndPatterns,
+              updateChartsAndPatterns, renderTemporalReport,
               loadPortalItem, applyMappingAndRefresh, applyCurrentDatasetFilters, selectMapFeatures, publishSyntheticLayer,
               setLayer: (layer) => { FeatureLayer = layer; },
               signIn: () => { signedInCredential = { userId: 'test', token: 'test-token' }; },
@@ -522,6 +522,60 @@ class FoundationRegressionTests(unittest.TestCase):
                       self.page.evaluate("window.reportHtml"))
         self.page.evaluate("document.getElementById('frequency-run').click()")
         self.assertIn("2 of 2 applied records", self.page.locator("#frequency-results").inner_text())
+
+    def test_local_temporal_profile_and_report_follow_portal_filters(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""async () => {
+          await window.testFoundation.loadPortalItem();
+          document.getElementById('local-temporal-run').click();
+        }""")
+        self.assertIn("5 valid; 0 missing and 0 invalid",
+                      self.page.locator("#local-temporal-summary").inner_text())
+        self.assertEqual(self.page.locator("#local-temporal-grid tbody td").count(), 168)
+        report = self.page.evaluate("""() => {
+          window.open = () => ({document: {write: value => {window.reportHtml = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const doc = new DOMParser().parseFromString(window.reportHtml, 'text/html');
+          return {
+            text: doc.body.textContent,
+            counts: [...doc.querySelectorAll('.hourly tbody td')].map(cell => Number(cell.textContent))
+          };
+        }""")
+        self.assertIn("Local temporal profile", report["text"])
+        self.assertIn("Mapped date field: incident_date", report["text"])
+        self.assertEqual(sum(report["counts"]), 5)
+        self.page.evaluate("""() => {
+          document.getElementById('text-filter').value = 'OTHER';
+          window.testFoundation.applyCurrentDatasetFilters();
+        }""")
+        self.assertEqual(self.page.locator("#local-temporal-grid tbody td").count(), 0)
+        self.page.evaluate("document.getElementById('export-pdf').click()")
+        self.assertIn("No completed local temporal profile is included.",
+                      self.page.evaluate("window.reportHtml"))
+        self.page.evaluate("document.getElementById('local-temporal-run').click()")
+        self.assertIn("2 valid; 0 missing and 0 invalid",
+                      self.page.locator("#local-temporal-summary").inner_text())
+
+    def test_local_temporal_report_limits_daily_rows_without_losing_grid_counts(self):
+        result = self.page.evaluate("""async () => {
+          const {localTemporalProfile} = await import('/temporal-profile.js');
+          const records = Array.from({length: 400}, (_, i) =>
+            ({incident_date: new Date(Date.UTC(2020, 0, 1 + i)).toISOString()}));
+          const profile = localTemporalProfile(records, 0);
+          const html = window.testFoundation.renderTemporalReport({
+            profile, sourceLabel: 'Fixture', mappedField: 'date', createdAt: 'test'
+          }, 'Local temporal profile', 366);
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          return {
+            caption: doc.querySelector('table:not(.hourly) caption').textContent,
+            days: doc.querySelectorAll('table:not(.hourly) tbody tr').length,
+            total: [...doc.querySelectorAll('.hourly tbody td')]
+              .reduce((sum, cell) => sum + Number(cell.textContent), 0)
+          };
+        }""")
+        self.assertIn("first 366 of 400 dates", result["caption"])
+        self.assertEqual(result["days"], 366)
+        self.assertEqual(result["total"], 400)
 
     def test_convex_hull_uses_selected_portal_incidents_and_clears_on_selection_change(self):
         self.install_service_with_client_layer()

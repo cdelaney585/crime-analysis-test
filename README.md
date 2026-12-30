@@ -29,6 +29,8 @@ or emergency-response system.
   time direction and difference limits and temporary map markers for displayed results
 - Local frequency tables for mapped crime type, offense, or district values
   in the applied synthetic or portal working set
+- Local weekday/hour and daily temporal counts for applied incidents, with a
+  fixed UTC offset and explicit missing/invalid timestamp counts
 - Temporary planar convex-hull visualization for selected applied incidents
 
 The left rail includes **Analyze** tools and narrative **Search**; the right

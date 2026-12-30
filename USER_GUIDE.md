@@ -78,7 +78,16 @@ boundary, or forecast. It is not saved and clears when the selection or working
 set changes, or when **Clear convex hull** is selected. Zoom to the area if
 needed.
 
-The **Temporal profile** is a web-tool prototype for the built-in synthetic
+The **Local temporal profile** counts incident timestamps in the complete
+applied synthetic or portal working set of up to 10,000 records. It uses a
+fixed UTC offset, not daylight-saving rules, and counts missing and invalid
+timestamps separately. All records contribute to the totals; valid timestamps
+contribute to the 168 weekday/hour bins. The daily table shows the earliest 366 dates with incidents; later dates
+are omitted from that table but still counted in the grid. It analyzes recorded
+timestamps, not uncertain incident time spans. Changing the working set or
+offset clears the result. Verify the incident-date mapping under **Data**.
+
+The **Temporal profile (synthetic Notebook)** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users
 need authorized access and the run-web-tools privilege. Runs consume ArcGIS
 credits. Sign in, enter a fixed UTC offset in minutes, and select **Run temporal profile**. Its
@@ -196,7 +205,7 @@ changed or the page is reloaded; they are not saved. Unapplied filter edits are
 not included.
 
 The default **Pattern report** includes detected summaries and, when completed
-for the current working set and options, the temporal profile, 80/20 concentration,
+for the current working set and options, both temporal profiles, 80/20 concentration,
 descriptive statistics, and frequency table with their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
 reports until it is run again. Hulls, aoristic, search, and near-repeat results

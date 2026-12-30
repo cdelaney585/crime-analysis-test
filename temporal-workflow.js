@@ -8,12 +8,12 @@ function safeError(error) {
     .replace(/((?:token|access_token|code)\s*[=:]\s*)[^\s&,]+/gi, "$1[redacted]");
 }
 
-function renderGrid(container, profile) {
+export function renderGrid(container, profile) {
   renderWeekdayHourGrid(container, profile.counts,
     "Incident counts by weekday and hour, using a fixed UTC offset", (bin) => String(bin.count));
 }
 
-function renderTimeline(container, profile) {
+export function renderTimeline(container, profile, maxDates = Infinity) {
   if (!profile.daily_counts.length) {
     container.textContent = "No valid timestamps in the applied working set.";
     return;
@@ -21,7 +21,9 @@ function renderTimeline(container, profile) {
   const table = document.createElement("table");
   table.className = "temporal-grid";
   const caption = document.createElement("caption");
-  caption.textContent = "Incidents by date, using the fixed UTC offset; dates without incidents are omitted";
+  caption.textContent = "Incidents by date, using the fixed UTC offset; dates without incidents are omitted" +
+    (profile.daily_counts.length > maxDates
+      ? `; showing the first ${maxDates} of ${profile.daily_counts.length} dates` : "");
   table.append(caption);
   const header = table.createTHead().insertRow();
   for (const label of ["Date", "Incidents"]) {
@@ -31,7 +33,7 @@ function renderTimeline(container, profile) {
     header.append(cell);
   }
   const body = table.createTBody();
-  for (const bin of profile.daily_counts) {
+  for (const bin of profile.daily_counts.slice(0, maxDates)) {
     const row = body.insertRow();
     const date = document.createElement("th");
     date.scope = "row";

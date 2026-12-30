@@ -109,7 +109,7 @@ function localTimestamp(value, offsetMinutes) {
   return local;
 }
 
-export function reconcileTemporalProfile(profile, incidentsJson, offsetMinutes) {
+function calculateCounts(incidentsJson, offsetMinutes) {
   const records = JSON.parse(incidentsJson);
   const counts = Array(168).fill(0);
   const daily = new Map();
@@ -132,6 +132,39 @@ export function reconcileTemporalProfile(profile, incidentsJson, offsetMinutes) 
     daily.set(day, (daily.get(day) || 0) + 1);
     valid++;
   }
+  return { counts, daily, valid, missing, invalid };
+}
+
+export function localTemporalProfile(records, offsetMinutes) {
+  if (!Array.isArray(records) || records.length > 10000) {
+    throw new Error("Narrow the applied working set to at most 10,000 records; no records are sampled or dropped.");
+  }
+  if (records.some((record) => !record || typeof record !== "object")) {
+    throw new Error("An applied record is invalid; no result was used.");
+  }
+  const parameters = temporalParameters(records, (record) => record.incident_date, offsetMinutes);
+  const result = calculateCounts(parameters.incidents_json, offsetMinutes);
+  return {
+    timezone_offset_minutes: offsetMinutes,
+    counts: result.counts.map((count, index) => ({
+      weekday_index: Math.floor(index / 24),
+      weekday: DAYS[Math.floor(index / 24)],
+      hour: index % 24,
+      count
+    })),
+    daily_counts: Array.from(result.daily, ([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0),
+    summary: {
+      total_records: records.length,
+      valid_records: result.valid,
+      missing_timestamps: result.missing,
+      invalid_records: result.invalid
+    }
+  };
+}
+
+export function reconcileTemporalProfile(profile, incidentsJson, offsetMinutes) {
+  const { counts, daily, valid, missing, invalid } = calculateCounts(incidentsJson, offsetMinutes);
   const summary = profile.summary;
   if (summary.valid_records !== valid || summary.missing_timestamps !== missing ||
       summary.invalid_records !== invalid ||

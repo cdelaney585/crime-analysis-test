@@ -1,5 +1,6 @@
 import { appConfig } from "./config.js";
 import { initializeTemporalWorkflow } from "./temporal-workflow.js";
+import { initializeLocalTemporalWorkflow } from "./local-temporal-workflow.js";
 import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
@@ -43,6 +44,7 @@ let appliedFilters = null;
 let workingStatus = "loading";
 let snapshotRevision = 0;
 let getTemporalReport = () => null;
+let getLocalTemporalReport = () => null;
 let getConcentrationReport = () => null;
 let getStatisticsReport = () => null;
 let getFrequencyReport = () => null;
@@ -1311,8 +1313,8 @@ function useSyntheticDataset() {
   showAlert("Synthetic dataset restored.");
 }
 
-function renderTemporalReport(report) {
-  if (!report) return "<p>No completed temporal profile is included.</p>";
+function renderTemporalReport(report, title = "Temporal profile", maxDates = Infinity) {
+  if (!report) return `<p>No completed ${escapeHtml(title.toLowerCase())} is included.</p>`;
   const { profile } = report;
   const header = Array.from({ length: 24 }, (_, hour) =>
     `<th scope="col">${String(hour).padStart(2, "0")}</th>`).join("");
@@ -1321,14 +1323,17 @@ function renderTemporalReport(report) {
     return `<tr><th scope="row">${escapeHtml(bins[0].weekday)}</th>` +
       bins.map((bin) => `<td>${escapeHtml(bin.count)}</td>`).join("") + "</tr>";
   }).join("");
-  const dailyRows = profile.daily_counts.map((bin) =>
+  const dailyRows = profile.daily_counts.slice(0, maxDates).map((bin) =>
     `<tr><th scope="row">${escapeHtml(bin.date)}</th><td>${escapeHtml(bin.count)}</td></tr>`).join("");
+  const truncation = profile.daily_counts.length > maxDates
+    ? `; showing the first ${maxDates} of ${profile.daily_counts.length} dates` : "";
   const timeline = dailyRows
-    ? `<table><caption>Daily counts; dates without incidents are omitted</caption><thead><tr><th scope="col">Date</th><th scope="col">Incidents</th></tr></thead><tbody>${dailyRows}</tbody></table>`
+    ? `<table><caption>Daily counts; dates without incidents are omitted${escapeHtml(truncation)}</caption><thead><tr><th scope="col">Date</th><th scope="col">Incidents</th></tr></thead><tbody>${dailyRows}</tbody></table>`
     : "<p>No valid timestamps in the applied working set.</p>";
   const summary = profile.summary;
-  return `<section><h2>Temporal profile</h2>` +
+  return `<section><h2>${escapeHtml(title)}</h2>` +
     `<p>Source: ${escapeHtml(report.sourceLabel)}. Completed: ${escapeHtml(report.createdAt)}. ` +
+    `${report.mappedField ? `Mapped date field: ${escapeHtml(report.mappedField)}. ` : ""}` +
     `Fixed UTC offset: ${escapeHtml(profile.timezone_offset_minutes)} minutes; daylight-saving changes are not applied. ` +
     `${escapeHtml(summary.valid_records)} valid, ${escapeHtml(summary.missing_timestamps)} missing, ` +
     `${escapeHtml(summary.invalid_records)} invalid.</p>` +
@@ -1454,6 +1459,7 @@ function exportPdfReport() {
   const reportContent = selectedRecords ? renderIncidentSummaries(selectedRecords, appliedRecords) :
     `<h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>` +
     renderTemporalReport(getTemporalReport()) +
+    renderTemporalReport(getLocalTemporalReport(), "Local temporal profile", 366) +
     renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
       { district: "District", crime_type: "Crime type", offense: "Offense description" },
       "Descriptive counts of synthetic groups only. Top-fifth size is the ceiling of one fifth of observed groups; missing groups are excluded. This does not infer geography, rates, causation, or future outcomes, and is not vendor-equivalent.") +
@@ -1531,6 +1537,16 @@ async function initializeApp() {
     timeline: $("temporal-timeline")
   });
   getTemporalReport = temporalWorkflow.getReport;
+  const localTemporalWorkflow = initializeLocalTemporalWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    offsetInput: $("local-temporal-offset"),
+    runButton: $("local-temporal-run"),
+    status: $("local-temporal-status"),
+    summary: $("local-temporal-summary"),
+    grid: $("local-temporal-grid"),
+    timeline: $("local-temporal-timeline")
+  });
+  getLocalTemporalReport = localTemporalWorkflow.getReport;
   initializeAoristicWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,
