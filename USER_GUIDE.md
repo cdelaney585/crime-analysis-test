@@ -83,6 +83,15 @@ values. Missing counts are reported. The control is disabled until a trusted
 tool is configured; runs consume ArcGIS credits and require access to that tool.
 Changing the working set or attribute clears prior results.
 
+The **Synthetic narrative search** searches the built-in synthetic M.O. field.
+Enter one literal ASCII phrase and, optionally, a phrase that excludes an entire
+record. Whole-word matching treats letters, digits, and underscores as word
+characters; matching is case-insensitive. Only synthetic incident IDs and M.O.
+text are sent to the owner-private web tool. The app checks returned matches
+against those records and shows at most 200, with the full match count. Changing
+the working set or search options clears prior results. Runs consume credits.
+Matches are descriptive and do not infer intent or guilt.
+
 ## Export
 
 Select **Export PDF report**. The browser print dialog can save or print the report.

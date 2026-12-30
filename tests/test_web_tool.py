@@ -6,6 +6,7 @@ import threading
 import unittest
 
 from playwright.sync_api import sync_playwright
+from notebooks.narrative_search import narrative_search
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -563,6 +564,113 @@ class WebToolTests(unittest.TestCase):
         self.assertTrue(self.page.locator("#other-run").is_disabled())
         self.assertIn("not in the configured trusted origins",
                       self.page.locator("#other-status").inner_text())
+
+    def test_narrative_workflow_projects_records_and_invalidates_on_search_edit(self):
+        records = [{"incident_id": "SYN-1", "mo": "Forced entry", "private": "do not send"},
+                   {"incident_id": "SYN-2", "mo": "No force"},
+                   {"incident_id": "SYN-3", "mo": None}]
+        result = narrative_search(json.dumps([
+            {"id": record["incident_id"], "narrative": record["mo"]} for record in records
+        ]), '["force"]', '["no"]', False, 40)
+        self.page.evaluate("""async ({records, result}) => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <input id="include" value="force"><input id="exclude" value="no">
+            <input id="whole" type="checkbox"><p id="status"></p><div id="results"></div>`;
+          const {initializeNarrativeSearchWorkflow} = await import('/narrative-search-workflow.js');
+          const snapshot = {revision: 1, status: 'ready', source: 'synthetic', sourceLabel: 'Synthetic', records};
+          initializeNarrativeSearchWorkflow({
+            getSnapshot: () => snapshot, isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async (url, params) => {
+              window.narrativeParams = params;
+              return {jobStatus: 'job-succeeded', async waitForJobCompletion() { return this; },
+                async fetchResultData() { return {value: JSON.stringify(result)}; }};
+            }}),
+            toolUrl: 'https://tools.example.test/task', trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            includeInput: document.querySelector('#include'), excludeInput: document.querySelector('#exclude'),
+            wholeWordInput: document.querySelector('#whole'), status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""", {"records": records, "result": result})
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        parameters = self.page.evaluate("window.narrativeParams")
+        self.assertEqual(json.loads(parameters["records_json"]),
+                         [{"id": record["incident_id"], "narrative": record["mo"]} for record in records])
+        self.assertEqual(json.loads(parameters["include_terms_json"]), ["force"])
+        self.assertEqual(json.loads(parameters["exclude_terms_json"]), ["no"])
+        self.assertIn("1 records matched", self.page.locator("#results").inner_text())
+        self.assertIn("SYN-1", self.page.locator("#results").inner_text())
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 1)
+        self.page.locator("#include").fill("entry")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+    def test_narrative_workflow_refuses_portal_and_discards_stale_results(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <input id="include" value="entry"><input id="exclude">
+            <input id="whole" type="checkbox"><p id="status"></p><div id="results"></div>`;
+          const {initializeNarrativeSearchWorkflow} = await import('/narrative-search-workflow.js');
+          window.narrativeSnapshot = {revision: 1, status: 'ready', source: 'portal',
+            records: [{incident_id: 'SYN-1', mo: 'entry'}]};
+          window.narrativeSubmissions = 0;
+          initializeNarrativeSearchWorkflow({
+            getSnapshot: () => window.narrativeSnapshot, isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => {
+              window.narrativeSubmissions++;
+              return {jobStatus: 'job-succeeded',
+                async waitForJobCompletion() { await new Promise(resolve => {window.releaseNarrative = resolve;}); return this; },
+                async fetchResultData() { return {value: '{}'}; }};
+            }}),
+            toolUrl: 'https://tools.example.test/task', trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            includeInput: document.querySelector('#include'), excludeInput: document.querySelector('#exclude'),
+            wholeWordInput: document.querySelector('#whole'), status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.assertIn("portal records are not sent", self.page.locator("#status").inner_text())
+        self.assertEqual(self.page.evaluate("window.narrativeSubmissions"), 0)
+        self.page.evaluate("window.narrativeSnapshot.source = 'synthetic'")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("typeof window.releaseNarrative === 'function'")
+        self.page.locator("#exclude").fill("other")
+        self.page.evaluate("window.releaseNarrative()")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('discarded')")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
+
+    def test_narrative_workflow_discards_result_after_cancel_request(self):
+        self.page.evaluate("""async () => {
+          document.body.innerHTML = `<button id="run">Run</button><button id="cancel">Cancel</button>
+            <input id="include" value="entry"><input id="exclude">
+            <input id="whole" type="checkbox"><p id="status"></p><div id="results"></div>`;
+          const {initializeNarrativeSearchWorkflow} = await import('/narrative-search-workflow.js');
+          window.narrativeCancelled = false;
+          initializeNarrativeSearchWorkflow({
+            getSnapshot: () => ({revision: 1, status: 'ready', source: 'synthetic',
+              records: [{incident_id: 'SYN-1', mo: 'entry'}]}),
+            isSignedIn: () => true,
+            loadGeoprocessor: async () => ({submitJob: async () => ({
+              jobStatus: 'job-succeeded',
+              async waitForJobCompletion() { await new Promise(resolve => {window.releaseNarrative = resolve;}); return this; },
+              async fetchResultData() { return {value: '{}'}; },
+              async cancelJob() { window.narrativeCancelled = true; }
+            })}),
+            toolUrl: 'https://tools.example.test/task', trustedOrigins: ['https://tools.example.test'],
+            runButton: document.querySelector('#run'), cancelButton: document.querySelector('#cancel'),
+            includeInput: document.querySelector('#include'), excludeInput: document.querySelector('#exclude'),
+            wholeWordInput: document.querySelector('#whole'), status: document.querySelector('#status'),
+            results: document.querySelector('#results')
+          });
+        }""")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("typeof window.releaseNarrative === 'function'")
+        self.page.locator("#cancel").click()
+        self.page.wait_for_function("window.narrativeCancelled")
+        self.page.evaluate("window.releaseNarrative()")
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('no result was used')")
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
 
     def mount_concentration_workflow(self, snapshot, result, signed_in=True, url="https://tools.example.test/task",
                                      origins=None):

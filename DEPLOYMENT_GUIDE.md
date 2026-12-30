@@ -83,6 +83,14 @@ exact origin to `trustedWebToolOrigins`. It submits only synthetic victim or
 suspect counts and reconciles the results. Publishing and running the web tool
 consumes ArcGIS credits.
 
+The synthetic narrative-search prototype uses an owner-private Notebook web
+tool. A synthetic known-result fixture was verified and anonymous access was
+denied; cross-account access remains unverified. Set
+`narrativeSearchWebToolUrl` to the verified HTTPS task URL and add its origin to
+`trustedWebToolOrigins` for another deployment. It submits only built-in
+synthetic incident IDs and M.O. text and independently reconciles results.
+Runs consume credits.
+
 The map uses SDK components for its basemap gallery, layer list, feature details,
 home, zoom, and sketch tools. Sketch graphics are temporary and are not published
 or used as feature edits. Verify these controls and feature selection when upgrading

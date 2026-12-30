@@ -19,6 +19,8 @@ or emergency-response system.
 - In-app help
 - Complete portal working-set loading with field mapping, sublayer selection, and paged feature transfer
 - Synthetic/portal map, feature table, charts, patterns, and reports based on the applied records
+- Synthetic-only Notebook web-tool prototypes for temporal, concentration,
+  descriptive statistics, and literal M.O. search
 
 ## Local setup
 

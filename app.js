@@ -2,6 +2,7 @@ import { appConfig } from "./config.js";
 import { initializeTemporalWorkflow } from "./temporal-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
+import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -1304,6 +1305,20 @@ async function initializeApp() {
     attributeInput: $("statistics-attribute"),
     status: $("statistics-status"),
     results: $("statistics-results")
+  });
+  initializeNarrativeSearchWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    isSignedIn: () => !!signedInCredential,
+    loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
+    toolUrl: appConfig.narrativeSearchWebToolUrl,
+    trustedOrigins: appConfig.trustedWebToolOrigins,
+    runButton: $("narrative-run"),
+    cancelButton: $("narrative-cancel"),
+    includeInput: $("narrative-include"),
+    excludeInput: $("narrative-exclude"),
+    wholeWordInput: $("narrative-whole-word"),
+    status: $("narrative-status"),
+    results: $("narrative-results")
   });
 
   $("apply-filter").addEventListener("click", () => {

@@ -170,6 +170,25 @@
             <p id="statistics-status" class="help-text" aria-live="polite"></p>
             <div id="statistics-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
+          <calcite-block heading="Synthetic narrative search" expanded>
+            <p class="help-text">Searches only the built-in synthetic M.O. field using literal, case-insensitive ASCII phrases. Exclusion removes the entire record. This does not infer intent or guilt.</p>
+            <calcite-label>
+              Include phrase
+              <calcite-input id="narrative-include" placeholder="Required phrase" max-length="100"></calcite-input>
+            </calcite-label>
+            <calcite-label>
+              Exclude phrase (optional)
+              <calcite-input id="narrative-exclude" placeholder="Exclude records containing" max-length="100"></calcite-input>
+            </calcite-label>
+            <calcite-label layout="inline">
+              <calcite-checkbox id="narrative-whole-word"></calcite-checkbox>
+              Match whole words
+            </calcite-label>
+            <calcite-button id="narrative-run" kind="neutral" width="full" disabled>Run narrative search</calcite-button>
+            <calcite-button id="narrative-cancel" kind="neutral" width="full" disabled>Cancel narrative search</calcite-button>
+            <p id="narrative-status" class="help-text" aria-live="polite"></p>
+            <div id="narrative-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>

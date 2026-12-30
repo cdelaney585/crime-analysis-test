@@ -64,6 +64,18 @@ The asynchronous web-tool client also has browser tests in
 `tests/test_web_tool.py`; these require Python Playwright and an available
 Chromium browser.
 
+## Connecting the narrative search prototype
+
+The configured narrative-search tool is owner-private. A synthetic
+known-result job with inclusion, exclusion, whole-word matching, and missing
+text, invalid-input failure, and cancellation were verified; anonymous access
+was denied. Access by a second account remains unverified. For another deployment,
+publish and verify the Notebook, set `narrativeSearchWebToolUrl` in `config.js`
+to its HTTPS task URL, and add its exact origin to `trustedWebToolOrigins`. The
+app submits only built-in synthetic incident IDs and M.O. text, uses one ASCII
+include phrase and an optional exclusion, and reconciles every returned match.
+The interface shows at most 200 matches and reports the total. Runs consume credits.
+
 ## Connecting the descriptive statistics prototype
 
 The configured descriptive-statistics tool is owner-private. A synthetic
