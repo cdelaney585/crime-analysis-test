@@ -140,6 +140,13 @@
               <calcite-button id="hull-clear" kind="neutral" width="full" disabled>Clear convex hull</calcite-button>
               <p id="hull-status" class="help-text" aria-live="polite"></p>
             </calcite-block>
+            <calcite-block heading="Synthetic projected square-grid counts" collapsible>
+              <p class="help-text">Count the complete applied built-in synthetic dataset in fixed-origin square cells, projected locally to WGS 84 / UTM zone 16N (EPSG:32616). This prototype accepts up to 10,000 synthetic records and does not run on portal layers. Projected distances are distorted, and coordinate precision can affect boundary membership. Grid counts are not hot spots, rates, geographic coverage, or operational findings. Results are a table, not a map, and clear when the applied working set or cell size changes. If the run button remains disabled, refresh the app.</p>
+              <calcite-label>Cell size in projected meters (10–10,000)<calcite-input id="synthetic-grid-size" type="number" min="10" max="10000" value="500"></calcite-input></calcite-label>
+              <calcite-button id="synthetic-grid-run" kind="neutral" width="full" disabled>Count synthetic grid cells</calcite-button>
+              <p id="synthetic-grid-status" class="help-text" aria-live="polite"></p>
+              <div id="synthetic-grid-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
           </section>
           <section class="analysis-group" aria-labelledby="analysis-time-heading">
             <h2 id="analysis-time-heading">Time patterns and comparisons</h2>
@@ -289,6 +296,14 @@
           </section>
           <section class="analysis-group" aria-labelledby="analysis-advanced-heading">
             <h2 id="analysis-advanced-heading">Experimental spatial-temporal methods</h2>
+            <calcite-block heading="Synthetic space-time candidate groups" collapsible>
+              <p class="help-text">Compare up to 250 complete applied built-in synthetic records using projected distance and elapsed time. Apply filters first if the synthetic working set is larger. Portal layers are not accepted. Dense outputs exceeding the size limit are rejected rather than sampled. The fixed thresholds create transitive groups: not every pair in a group necessarily meets both thresholds. Projected distances are distorted. This is not validated series detection, identity resolution, evidence of relationships, significance, risk, or prediction. If the run button remains disabled, refresh the app.</p>
+              <calcite-label>Maximum elapsed time in seconds (greater than 0, up to 31,536,000)<calcite-input id="synthetic-series-time" type="number" min="0" max="31536000" value="86400"></calcite-input></calcite-label>
+              <calcite-label>Maximum projected distance in meters (greater than 0, up to 100,000)<calcite-input id="synthetic-series-distance" type="number" min="0" max="100000" value="500"></calcite-input></calcite-label>
+              <calcite-button id="synthetic-series-run" kind="neutral" width="full" disabled>Find synthetic candidate groups</calcite-button>
+              <p id="synthetic-series-status" class="help-text" aria-live="polite"></p>
+              <div id="synthetic-series-results" class="concentration-results" aria-live="polite"></div>
+            </calcite-block>
             <calcite-block heading="Near-repeat pair analysis (synthetic Notebook)" collapsible>
               <p class="help-text">Experimental synthetic-only conditional permutation analysis for 2–250 complete events within UTM zone 16N. Distances are projected meters; time lags are seconds. No events are sampled or dropped. Each bin array must contain 2–11 strictly increasing edges starting at zero; intervals are [low, high). Runs consume ArcGIS credits.</p>
               <p class="help-text">Unadjusted one-sided p-values assume exchangeable times over fixed locations; they do not adjust for risk or multiple tests. Not a forecast, causal finding, risk score, or verified vendor-equivalent method.</p>

@@ -91,6 +91,23 @@ boundary, or forecast. It is not saved and clears when the selection or working
 set changes, or when **Clear convex hull** is selected. Zoom to the area if
 needed.
 
+For **Synthetic projected square-grid counts**, apply the desired filters to
+the built-in synthetic dataset, enter a cell size from 10 to 10,000 projected
+meters, and select **Count synthetic grid cells**. The complete applied
+synthetic working set, up to 10,000 records, is projected locally to
+WGS 84 / UTM zone 16N (EPSG:32616) and counted in square cells with fixed
+projected origin (0, 0). Cell intervals include their lower edges and exclude
+their upper edges. Invalid coordinates or coordinates outside the supported
+UTM zone bounds (longitude −90 inclusive to −84 exclusive, latitude 0–84
+inclusive) reject the run rather than dropping records.
+The table and Pattern report show at most 200 ranked occupied cells. The
+projection introduces distance distortion and coordinate precision can affect
+boundary membership; cells and counts do not establish hot spots, rates,
+geographic coverage, or operational findings. This prototype
+does not accept portal layers. Local projection and counting may temporarily
+make the page unresponsive for large working sets. Changing the applied set
+or cell size clears the result.
+
 The **Daily count trend (local)** tool counts timestamps in the complete applied
 synthetic or portal working set of up to 10,000 records. Enter inclusive UTC
 start and end days as `YYYY-MM-DD`; the range must contain 1–366 days. Every day
@@ -210,6 +227,25 @@ cutoff without selecting tied values. Location text is not a verified address
 or place. Changing the working set or attribute clears the result. Counts are
 descriptive, not rates, causation, or predictions.
 
+The experimental **Synthetic space-time candidate groups** tool compares up
+to 250 complete applied built-in synthetic records in the browser; it does not
+accept portal layers. Records require valid UTC timestamps, unique incident
+and object IDs, and coordinates within the supported UTM zone bounds. Enter
+positive maximum elapsed seconds and projected meters, then select
+**Find synthetic candidate groups**. An unordered pair
+qualifies when both thresholds are met, including their boundaries. Groups are
+transitive connected components, so not every pair of members necessarily
+qualifies. Locations are projected to EPSG:32616 and distances can be
+distorted or affected by floating-point rounding. Dense results exceeding
+1,000,000 UTF-16 code units of serialized output fail instead of being
+sampled. Changing the applied set or either threshold clears the result.
+The table and Pattern report show at most 50
+groups, 25 incident IDs per group, and 50 unmatched singletons, with omission
+counts. Select a displayed incident ID to open its details. The Pattern report
+lists IDs as text; pair details are not included. These groups are not
+validated series, identity resolution, evidence of relationships,
+significance, risk, or predictions.
+
 The experimental **Near-repeat pair analysis (synthetic Notebook)** uses an owner-private Notebook
 web tool. Sign in with authorized access and the run-web-tools privilege. It
 accepts only 2–250 complete built-in synthetic events in WGS 84 / UTM zone
@@ -315,7 +351,8 @@ not included.
 
 The default **Pattern report** includes detected summaries and, when completed
 for the current working set and options, both temporal profiles, local and
-grouped before/after counts, field summary, 80/20 concentration, descriptive
+grouped before/after counts, synthetic projected-grid counts, synthetic candidate
+groups, field summary, 80/20 concentration, descriptive
 statistics, local count statistics, daily count trend, and frequency table with
 their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent

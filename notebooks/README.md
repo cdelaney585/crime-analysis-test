@@ -83,15 +83,18 @@ the app or deployed by the allowlisted Pages workflow. It does not derive area
 membership or counts from the applied working set, establish source coverage, or
 verify that areas are disjoint. No vendor equivalence is asserted.
 
-The standalone browser calculation `../local-synthetic-grid.js` accepts
+The browser calculation `../local-synthetic-grid.js` accepts
 synthetic point JSON with numeric `x_m` and `y_m` fields and requires
 `{synthetic: true}`. Optional numeric `cellSizeM`, `originXM`, and `originYM`
 default to 1,000, 0, and 0. It reproduces the fixed-origin projected-meter grid
 using exact decimal cell membership for the JSON tokens and decimal forms of
-the JavaScript-number options; numeric outputs are rounded. The declaration,
-projection, and units are not verified.
-It is not integrated into the app or deployed by the allowlisted Pages workflow,
-and does not establish hot spots, rates, geographic coverage, or vendor equivalence.
+the JavaScript-number options; numeric outputs are rounded. The standalone
+declaration, projection, and units are not verified. The app uses this
+calculation only with its built-in synthetic working set after local
+projection to EPSG:32616; it does not accept portal records. The browser
+modules are deployed by the allowlisted Pages workflow, but the Notebook
+remains unpublished. Neither establishes hot spots, rates, geographic
+coverage, or vendor equivalence.
 
 The standalone `series_candidates.py` module is an unpublished synthetic-only
 prototype, not a Notebook web tool or app feature. Callers must explicitly
@@ -106,6 +109,17 @@ Members of a group need not be directly similar, and floating-point conversion
 can affect threshold boundaries. The result is not validated series detection,
 identity resolution, evidence of relationships, significance, or a prediction.
 Do not use real records or interpret its groups operationally.
+
+The browser counterpart `../local-series-candidates.js` is also
+synthetic-only. Its standalone calculation requires the caller to
+declare `{synthetic: true}` and provide `maxRecords`, `maxTimeSeconds`, and
+`maxDistanceMeters`. UTC timestamps retain up to six fractional digits; time
+inclusion uses integer microseconds and the decimal representation of the
+JavaScript threshold. Coordinates and distances use floating-point numbers,
+which can affect boundary membership. The synthetic declaration, projection,
+and units remain unverified by the standalone calculation. The app uses it
+only with the built-in synthetic working set after local EPSG:32616 projection;
+the same interpretation limits apply.
 
 Each notebook embeds its corresponding Python implementation so it does not
 depend on the author's workspace. After changing an implementation, update its

@@ -38,6 +38,8 @@ or emergency-response system.
 - Local regular-expression M.O. search in a browser worker, with a nominal
   deadline, cancellation, source links, and explicit input limits
 - Temporary planar convex-hull visualization for selected applied incidents
+- Local projected square-grid counts for the built-in synthetic working set
+- Local, experimental space-time candidate groups for the built-in synthetic working set
 
 The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,
@@ -47,9 +49,11 @@ spatial-temporal methods. Each tool heading is an accessible disclosure;
 synthetic Notebook prototypes are labeled and start collapsed. Expand a tool
 to review its controls and method notes.
 Analysis results remain in place when navigating between panes; changing the
-applied working set invalidates them. Pattern reports include completed temporal,
-before/after, grouped comparison, field summary, concentration, and descriptive-statistics results for the current scope and
-options; hulls, aoristic, search and near-repeat results are not included. Partial incident
+applied working set invalidates them. Pattern reports include completed
+synthetic grid and candidate-group results, temporal, before/after, grouped
+comparison, field summary, concentration, and descriptive-statistics results
+for the current scope and options; hulls, aoristic, search and near-repeat
+results are not included. Partial incident
 summaries export 1–100 selected records with limited fields and a capped list of
 other records with matching location text; text matches do not verify a place
 or relationship. Maps, photos, people and vehicle details, and other related-record

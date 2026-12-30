@@ -2,6 +2,8 @@ import { appConfig } from "./config.js";
 import { initializeTemporalWorkflow } from "./temporal-workflow.js";
 import { initializeLocalTemporalWorkflow } from "./local-temporal-workflow.js";
 import { initializeLocalDailyTrend } from "./local-daily-trend-workflow.js";
+import { initializeLocalSyntheticGridWorkflow } from "./local-synthetic-grid-workflow.js";
+import { initializeLocalSeriesCandidatesWorkflow } from "./local-series-candidates-workflow.js";
 import { initializeBeforeAfterWorkflow } from "./before-after-workflow.js";
 import { initializeGroupedBeforeAfter } from "./grouped-before-after.js";
 import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
@@ -56,6 +58,8 @@ let snapshotRevision = 0;
 let getTemporalReport = () => null;
 let getLocalTemporalReport = () => null;
 let getLocalDailyTrendReport = () => null;
+let getLocalSyntheticGridReport = () => null;
+let getLocalSeriesCandidatesReport = () => null;
 let getBeforeAfterReport = () => null;
 let getGroupedBeforeAfterReport = () => null;
 let getConcentrationReport = () => null;
@@ -1560,6 +1564,12 @@ function exportPdfReport() {
     renderSummaryReport(getLocalDailyTrendReport(), "Local daily trend",
       { incident_date: "Incident date" },
       "Descriptive OLS slope of daily applied counts over inclusive UTC days; not a forecast, significance test, or causal finding.") +
+    renderSummaryReport(getLocalSyntheticGridReport(), "Synthetic projected square-grid counts",
+      { grid: "Fixed-origin projected grid" },
+      "Built-in synthetic records only, projected locally to EPSG:32616. Counts do not establish hot spots, rates, geographic coverage, or operational findings.") +
+    renderSummaryReport(getLocalSeriesCandidatesReport(), "Synthetic space-time candidate groups",
+      { space_time: "Incident UTC timestamps and EPSG:32616 meter distances (transitive groups)" },
+      "Built-in synthetic records only. Transitive threshold groups are not validated series, identity resolution, evidence of relationships, significance, risk, or predictions.") +
     renderBeforeAfterReport(getBeforeAfterReport()) +
     renderSummaryReport(getGroupedBeforeAfterReport(), "Grouped before/after counts",
       { district: "District", crime_type: "Crime type", offense: "Offense description", location: "Location text" },
@@ -1663,6 +1673,33 @@ async function initializeApp() {
     timeline: $("local-temporal-timeline")
   });
   getLocalTemporalReport = localTemporalWorkflow.getReport;
+  const loadSyntheticProjection = async () => {
+    const [SpatialReference, projectOperator] = await window.$arcgis.import([
+      "@arcgis/core/geometry/SpatialReference.js",
+      "@arcgis/core/geometry/operators/projectOperator.js"
+    ]);
+    return { Point, SpatialReference, projectOperator };
+  };
+  const gridWorkflow = initializeLocalSyntheticGridWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    loadProjection: loadSyntheticProjection,
+    sizeInput: $("synthetic-grid-size"),
+    runButton: $("synthetic-grid-run"),
+    status: $("synthetic-grid-status"),
+    results: $("synthetic-grid-results")
+  });
+  getLocalSyntheticGridReport = gridWorkflow.getReport;
+  const seriesWorkflow = initializeLocalSeriesCandidatesWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    loadProjection: loadSyntheticProjection,
+    timeInput: $("synthetic-series-time"),
+    distanceInput: $("synthetic-series-distance"),
+    runButton: $("synthetic-series-run"),
+    status: $("synthetic-series-status"),
+    results: $("synthetic-series-results"),
+    selectIncident: selectWorkingIncident
+  });
+  getLocalSeriesCandidatesReport = seriesWorkflow.getReport;
   const dailyTrendWorkflow = initializeLocalDailyTrend({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     startInput: $("daily-trend-start"),
@@ -1766,13 +1803,7 @@ async function initializeApp() {
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,
     loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
-    loadProjection: async () => {
-      const [SpatialReference, projectOperator] = await window.$arcgis.import([
-        "@arcgis/core/geometry/SpatialReference.js",
-        "@arcgis/core/geometry/operators/projectOperator.js"
-      ]);
-      return { Point, SpatialReference, projectOperator };
-    },
+    loadProjection: loadSyntheticProjection,
     toolUrl: appConfig.nearRepeatWebToolUrl,
     trustedOrigins: appConfig.trustedWebToolOrigins,
     runButton: $("near-repeat-run"),

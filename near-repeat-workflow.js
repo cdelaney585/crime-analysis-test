@@ -1,5 +1,6 @@
 import { runWebTool, validateWebToolUrl } from "./web-tool.js";
 import { nearRepeatParameters, parseNearRepeatResult } from "./near-repeat-client.js";
+import { projectSyntheticCoordinates } from "./synthetic-projection.js";
 
 function safeError(error) {
   return String(error?.message || "Unexpected error")
@@ -27,22 +28,8 @@ export async function projectNearRepeatRecords(records, loadProjection) {
     }
   }
 
-  const { Point, SpatialReference, projectOperator } = await loadProjection();
-  if (!projectOperator.isLoaded()) await projectOperator.load();
-  const target = new SpatialReference({ wkid: 32616 });
-  return records.map((record) => {
-    const point = new Point({
-      longitude: record.longitude,
-      latitude: record.latitude,
-      spatialReference: { wkid: 4326 }
-    });
-    const projected = projectOperator.execute(point, target);
-    if (!projected || projected.type !== "point" || projected.spatialReference?.wkid !== 32616 ||
-        !Number.isFinite(projected.x) || !Number.isFinite(projected.y)) {
-      throw new Error("ArcGIS could not project every event to WGS 84 / UTM zone 16N.");
-    }
-    return { x: projected.x, y: projected.y, timestamp: record.incident_date };
-  });
+  const projected = await projectSyntheticCoordinates(records, loadProjection);
+  return projected.map((point, index) => ({ ...point, timestamp: records[index].incident_date }));
 }
 
 function renderResult(container, result) {

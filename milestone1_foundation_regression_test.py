@@ -254,6 +254,14 @@ class FoundationRegressionTests(unittest.TestCase):
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
         source, replacements = re.subn(
+            r'\s*<calcite-block heading="Synthetic projected square-grid counts" collapsible>.*?</calcite-block>',
+            "", source, count=1, flags=re.DOTALL)
+        self.assertEqual(replacements, 1)
+        source, replacements = re.subn(
+            r'\s*<calcite-block heading="Synthetic space-time candidate groups" collapsible>.*?</calcite-block>',
+            "", source, count=1, flags=re.DOTALL)
+        self.assertEqual(replacements, 1)
+        source, replacements = re.subn(
             r'\s*<calcite-option id="report-location-option"[^>]*></calcite-option>',
             "", source, count=1)
         self.assertEqual(replacements, 1)
@@ -277,6 +285,8 @@ class FoundationRegressionTests(unittest.TestCase):
           summaryControl: !!document.getElementById('local-data-summary-run'),
           profileControl: !!document.getElementById('report-location-option'),
           regexControl: !!document.getElementById('local-regex-run'),
+          gridControl: !!document.getElementById('synthetic-grid-run'),
+          seriesControl: !!document.getElementById('synthetic-series-run'),
           excludeControl: !!document.getElementById('local-lexicon-exclude'),
           searchEnabled: !document.getElementById('local-lexicon-run').disabled,
           count: Number(document.getElementById('incident-count').textContent),
@@ -286,6 +296,8 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertFalse(result["summaryControl"])
         self.assertFalse(result["profileControl"])
         self.assertFalse(result["regexControl"])
+        self.assertFalse(result["gridControl"])
+        self.assertFalse(result["seriesControl"])
         self.assertFalse(result["excludeControl"])
         self.assertTrue(result["searchEnabled"])
         self.assertGreater(result["records"], 0)
@@ -301,6 +313,8 @@ class FoundationRegressionTests(unittest.TestCase):
           document.getElementById('report-location-option').hasAttribute('disabled') &&
           document.getElementById('local-regex-run').hasAttribute('disabled') &&
           document.getElementById('local-regex-cancel').hasAttribute('disabled') &&
+          document.getElementById('synthetic-grid-run').hasAttribute('disabled') &&
+          document.getElementById('synthetic-series-run').hasAttribute('disabled') &&
           document.getElementById('local-lexicon-run').hasAttribute('disabled')"""))
 
     def test_new_app_restores_search_disclosures_in_cached_markup(self):
@@ -458,6 +472,181 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(result["reset"]["filters"]["startTime"], "")
         self.assertEqual(result["reset"]["filters"]["endTime"], "")
         self.assertEqual(result["reset"]["filters"]["weekday"], "all")
+
+    def test_synthetic_spatial_tools_are_reachable_with_mobile_keyboard(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.evaluate("document.getElementById('analysis-action').setFocus()")
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_function("!document.getElementById('analysis-pane').hidden")
+        for heading, control_id in (
+            ("Synthetic projected square-grid counts", "synthetic-grid-run"),
+            ("Synthetic space-time candidate groups", "synthetic-series-run"),
+        ):
+            with self.subTest(heading=heading):
+                button = self.page.get_by_role("button", name=heading, exact=True)
+                button.focus()
+                self.page.keyboard.press("Enter")
+                self.assertTrue(self.page.locator(f"#{control_id}").is_visible())
+                button.focus()
+                self.page.keyboard.press("Enter")
+
+    def test_synthetic_grid_runs_in_analyze_and_invalidates_its_report(self):
+        self.page.wait_for_function(
+            "crimeAnalysisDataFoundation.getSnapshot().status === 'ready' && "
+            "crimeAnalysisDataFoundation.getSnapshot().records.length > 0 && "
+            "!document.getElementById('synthetic-grid-run').disabled", timeout=30000)
+        self.page.evaluate("""() => {
+          const seed = crimeAnalysisDataFoundation.getSnapshot().records[0];
+          testFoundation.setSyntheticRecords([1, 2, 3].map(index => ({
+            ...seed, OBJECTID: index, incident_id: `grid-${index}`,
+            longitude: -87.63, latitude: 41.88,
+            incident_date: '2024-01-01T00:00:00.000Z'
+          })));
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          document.getElementById('apply-filter').click();
+        }""")
+        self.page.locator("#analysis-action").click()
+        self.page.get_by_role(
+            "button", name="Synthetic projected square-grid counts", exact=True
+        ).click()
+        self.page.locator("#synthetic-grid-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-grid-status').textContent.includes('completed')",
+            timeout=30000)
+        result = self.page.evaluate("""() => {
+          const rows = [...document.querySelectorAll('#synthetic-grid-results tbody tr')]
+            .map(row => [...row.cells].map(cell => cell.textContent));
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const report = html;
+          document.getElementById('synthetic-grid-size').value = '250';
+          document.getElementById('export-pdf').click();
+          return {rows, report, staleReport: html,
+            cleared: document.getElementById('synthetic-grid-results').textContent};
+        }""")
+        self.assertEqual(len(result["rows"]), 1)
+        self.assertEqual(result["rows"][0][2], "3")
+        self.assertIn("<h2>Synthetic projected square-grid counts</h2>", result["report"])
+        self.assertIn("EPSG:32616", result["report"])
+        self.assertIn("No completed result for Synthetic projected square-grid counts is included.",
+                      result["staleReport"])
+        self.assertEqual(result["cleared"], "")
+        self.page.locator("#synthetic-grid-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-grid-status').textContent.includes('completed')",
+            timeout=30000)
+        self.page.locator("#synthetic-grid-size input").fill("300")
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-grid-results').textContent === ''")
+
+    def test_synthetic_grid_rejects_applied_portal_records(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("async () => { await testFoundation.loadPortalItem(); }")
+        self.page.locator("#analysis-action").click()
+        self.page.get_by_role(
+            "button", name="Synthetic projected square-grid counts", exact=True
+        ).click()
+        self.page.locator("#synthetic-grid-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-grid-status').textContent.includes('failed:')")
+        self.assertIn("portal sources are not accepted",
+                      self.page.locator("#synthetic-grid-status").inner_text())
+        self.assertEqual(self.page.locator("#synthetic-grid-results table").count(), 0)
+
+    def test_synthetic_candidate_groups_run_and_invalidate_their_report(self):
+        self.page.wait_for_function(
+            "crimeAnalysisDataFoundation.getSnapshot().status === 'ready' && "
+            "crimeAnalysisDataFoundation.getSnapshot().records.length > 0 && "
+            "!document.getElementById('synthetic-series-run').disabled", timeout=30000)
+        self.page.evaluate("""() => {
+          const seed = crimeAnalysisDataFoundation.getSnapshot().records[0];
+          testFoundation.setSyntheticRecords([0, 5, 10].map((second, index) => ({
+            ...seed, OBJECTID: index + 1, incident_id: `series-${index + 1}`,
+            longitude: -87.63, latitude: 41.88,
+            incident_date: new Date(Date.UTC(2024, 0, 1, 0, 0, second)).toISOString()
+          })));
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          document.getElementById('apply-filter').click();
+          document.getElementById('synthetic-series-time').value = '5';
+          document.getElementById('synthetic-series-distance').value = '10';
+        }""")
+        self.page.locator("#analysis-action").click()
+        self.page.get_by_role(
+            "button", name="Synthetic space-time candidate groups", exact=True
+        ).click()
+        self.page.locator("#synthetic-series-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-series-status').textContent.includes('completed')",
+            timeout=30000)
+        result = self.page.evaluate("""() => {
+          const rows = [...document.querySelectorAll('#synthetic-series-results tbody tr')]
+            .map(row => [...row.cells].map(cell => cell.textContent));
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const report = html;
+          document.getElementById('synthetic-series-time').value = '6';
+          document.getElementById('export-pdf').click();
+          return {rows, report, staleReport: html,
+            cleared: document.getElementById('synthetic-series-results').textContent};
+        }""")
+        self.assertEqual(result["rows"], [[
+            "Candidate group", "1", "3", "2",
+            "series-1, series-2, series-3", "0"
+        ]])
+        self.assertIn("<h2>Synthetic space-time candidate groups</h2>", result["report"])
+        self.assertIn("not validated series", result["report"])
+        self.assertIn("No completed result for Synthetic space-time candidate groups is included.",
+                      result["staleReport"])
+        self.assertEqual(result["cleared"], "")
+
+    def test_synthetic_candidate_groups_reject_applied_portal_records(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("async () => { await testFoundation.loadPortalItem(); }")
+        self.page.locator("#analysis-action").click()
+        self.page.get_by_role(
+            "button", name="Synthetic space-time candidate groups", exact=True
+        ).click()
+        self.page.locator("#synthetic-series-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-series-status').textContent.includes('failed:')")
+        self.assertIn("portal data is not processed or sent",
+                      self.page.locator("#synthetic-series-status").inner_text())
+        self.assertEqual(self.page.locator("#synthetic-series-results table").count(), 0)
+
+    def test_synthetic_candidate_group_incident_opens_its_source(self):
+        self.page.wait_for_function(
+            "crimeAnalysisDataFoundation.getSnapshot().status === 'ready' && "
+            "crimeAnalysisDataFoundation.getSnapshot().records.length >= 2 && "
+            "!document.getElementById('synthetic-series-run').disabled", timeout=30000)
+        expected = self.page.evaluate("""() => {
+          const records = crimeAnalysisDataFoundation.getSnapshot().records.slice(0, 2);
+          testFoundation.setSyntheticRecords(records);
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          document.getElementById('apply-filter').click();
+          document.getElementById('synthetic-series-time').value = '31536000';
+          document.getElementById('synthetic-series-distance').value = '100000';
+          return {id: records[0].OBJECTID, incidentId: records[0].incident_id};
+        }""")
+        self.page.locator("#analysis-action").click()
+        self.page.get_by_role(
+            "button", name="Synthetic space-time candidate groups", exact=True
+        ).click()
+        self.page.locator("#synthetic-series-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-series-status').textContent.includes('completed')",
+            timeout=30000)
+        self.page.locator("#synthetic-series-results button").first.click()
+        self.page.wait_for_function("""id =>
+          document.getElementById('selected-features').features?.[0]?.attributes?.OBJECTID === id""",
+                                    arg=expected["id"], timeout=30000)
+        self.assertEqual(self.page.evaluate("""() =>
+          document.getElementById('selected-features').features[0].attributes.incident_id"""),
+                         expected["incidentId"])
 
     def test_local_daily_trend_follows_applied_portal_set_and_report(self):
         self.install_service_with_client_layer()
@@ -1669,12 +1858,12 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertTrue(all(group["labelledBy"] == group["headingId"] for group in group_data))
         self.assertTrue(all(group["nestedBlocks"] == 0 for group in group_data))
         blocks = analysis.locator("calcite-block")
-        self.assertEqual(blocks.count(), 12)
+        self.assertEqual(blocks.count(), 14)
         self.assertTrue(blocks.evaluate_all(
             "elements => elements.every(element => element.collapsible && !element.expanded)"))
 
         required_ids = [
-            "hull-run", "hull-clear", "before-after-run", "grouped-before-after-run", "daily-trend-run",
+            "hull-run", "hull-clear", "synthetic-grid-run", "synthetic-series-run", "before-after-run", "grouped-before-after-run", "daily-trend-run",
             "local-temporal-run", "temporal-run", "aoristic-run",
             "local-statistics-run", "frequency-run", "statistics-run",
             "concentration-run", "near-repeat-run",

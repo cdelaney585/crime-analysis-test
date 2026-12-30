@@ -1,3 +1,5 @@
+import { parseStrictJson } from "./local-strict-json.js";
+
 // Synthetic fixtures only. The caller's declaration, coordinate system and units
 // are not verified. Counts are not hot spots, rates, geographic coverage, or
 // vendor-equivalent results. Inputs are JSON text to preserve decimal tokens.
@@ -37,68 +39,6 @@ function decimal(token) {
 // and would silently accept duplicate keys before they could be checked.
 class ExactNumber {
   constructor(value) { this.value = value; }
-}
-
-function parsePoints(text) {
-  let pos = 0;
-  const whitespace = () => { while (/[ \t\r\n]/.test(text[pos] || "\0")) pos++; };
-  function string() {
-    const start = pos++;
-    while (pos < text.length) {
-      const character = text[pos++];
-      if (character === '"') return JSON.parse(text.slice(start, pos));
-      if (character === "\\") pos++;
-    }
-    throw new Error("unterminated string");
-  }
-  function value() {
-    whitespace();
-    const ch = text[pos];
-    if (ch === '"') return string();
-    if (ch === "[") {
-      pos++;
-      const array = [];
-      whitespace();
-      if (text[pos] === "]") { pos++; return array; }
-      while (true) {
-        array.push(value());
-        whitespace();
-        if (text[pos] === "]") { pos++; return array; }
-        if (text[pos++] !== ",") throw new Error("invalid array");
-      }
-    }
-    if (ch === "{") {
-      pos++;
-      const object = Object.create(null);
-      const keys = new Set();
-      whitespace();
-      if (text[pos] === "}") { pos++; return object; }
-      while (true) {
-        whitespace();
-        if (text[pos] !== '"') throw new Error("invalid object key");
-        const key = string();
-        if (keys.has(key)) throw new Error("duplicate JSON object key");
-        keys.add(key);
-        whitespace();
-        if (text[pos++] !== ":") throw new Error("invalid object");
-        object[key] = value();
-        whitespace();
-        if (text[pos] === "}") { pos++; return object; }
-        if (text[pos++] !== ",") throw new Error("invalid object");
-      }
-    }
-    for (const [literal, result] of [["true", true], ["false", false], ["null", null]]) {
-      if (text.startsWith(literal, pos)) { pos += literal.length; return result; }
-    }
-    const match = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(text.slice(pos));
-    if (!match) throw new Error("invalid JSON value");
-    pos += match[0].length;
-    return new ExactNumber(decimal(match[0]));
-  }
-  const result = value();
-  whitespace();
-  if (pos !== text.length) throw new Error("trailing JSON");
-  return result;
 }
 
 function parameter(value, name) {
@@ -148,7 +88,7 @@ export function localSyntheticGrid(pointsJson, options) {
     throw new Error("origin coordinates exceed the supported coordinate limit");
   }
   let points;
-  try { points = parsePoints(pointsJson); }
+  try { points = parseStrictJson(pointsJson, (token) => new ExactNumber(decimal(token))); }
   catch (_) { throw new Error("points_json must be valid JSON without duplicate keys"); }
   if (!Array.isArray(points)) throw new Error("points_json must contain an array");
   if (points.length > 10000) throw new Error("points_json exceeds 10000 points");
