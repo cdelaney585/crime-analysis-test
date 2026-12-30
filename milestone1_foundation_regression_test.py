@@ -1045,7 +1045,7 @@ class FoundationRegressionTests(unittest.TestCase):
           document.getElementById('export-pdf').click();
           const doc = new DOMParser().parseFromString(html, 'text/html');
           const articles = [...doc.querySelectorAll('.incident-summary')].map(article =>
-            Object.fromEntries([...article.querySelectorAll('tr')].map(row =>
+            Object.fromEntries([...article.querySelectorAll(':scope > table > tbody > tr')].map(row =>
               [row.querySelector('th').textContent, row.querySelector('td').textContent])));
           return {selected, articles, text: doc.body.textContent, images: doc.querySelectorAll('img').length};
         }""")
@@ -1107,7 +1107,7 @@ class FoundationRegressionTests(unittest.TestCase):
           window.open = () => ({document: {write: value => {html = value;}, close(){}}});
           document.getElementById('export-pdf').click();
           const doc = new DOMParser().parseFromString(html, 'text/html');
-          const rows = Object.fromEntries([...doc.querySelectorAll('.incident-summary tr')].map(row =>
+          const rows = Object.fromEntries([...doc.querySelectorAll('.incident-summary > table tbody tr')].map(row =>
             [row.querySelector('th').textContent, row.querySelector('td').textContent]));
           return {rows, text: doc.body.textContent, images: doc.querySelectorAll('img').length};
         }""")
@@ -1116,6 +1116,66 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(result["rows"]["Victim count"], "Not available")
         self.assertEqual(result["rows"]["Suspect count"], "0")
         self.assertIn("Item ID:", result["text"])
+        self.assertEqual(result["images"], 0)
+
+    def test_incident_report_location_matches_use_only_the_applied_scope(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""() => {
+          const Service = window.mockServiceClass;
+          window.mockServiceClass = class extends Service {
+            constructor() { super(); this.fields.push({name: 'location', type: 'string'}); }
+            async queryObjectIds() { return window.fixture.map(feature => feature.attributes.OID); }
+            async queryFeatureCount() { return window.fixture.length; }
+          };
+          const template = window.fixture[0];
+          window.fixture = Array.from({length: 15}, (_, index) => ({
+            ...template,
+            attributes: {...template.attributes, OID: index + 1,
+              case_number: index === 1 ? '<img src=x>' : `CASE-${index + 1}`,
+              crime_type: index % 2 ? 'OTHER' : '__proto__',
+              location: index < 13 ? (index % 2 ? ' 123  MAIN St ' : '123 main st') :
+                index === 13 ? '   ' : 'different'
+            }
+          }));
+        }""")
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        result = self.page.evaluate("""() => {
+          const table = document.getElementById('working-feature-table');
+          const selectSources = sources => {
+            const records = crimeAnalysisDataFoundation.getSnapshot().records;
+            table.highlightIds.removeAll();
+            table.highlightIds.addMany(sources.map(source =>
+              records.find(record => record.source_object_id === source).OBJECTID));
+          };
+          const report = () => {
+            let html = '';
+            window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+            document.getElementById('export-pdf').click();
+            return new DOMParser().parseFromString(html, 'text/html');
+          };
+          document.getElementById('report-type').value = 'incidents';
+          selectSources([1, 14, 15]);
+          const doc = report();
+          const sections = [...doc.querySelectorAll('.matching-location')];
+          const initial = sections.map(section => ({
+            text: section.textContent,
+            sources: [...section.querySelectorAll('tbody tr')].map(row => row.cells[2].textContent)
+          }));
+          document.getElementById('crime-filter').value = 'OTHER';
+          document.getElementById('apply-filter').click();
+          selectSources([2]);
+          const filtered = report().querySelector('.matching-location').textContent;
+          return {initial, filtered, images: doc.querySelectorAll('img').length};
+        }""")
+        self.assertIn("12 other applied records", result["initial"][0]["text"])
+        self.assertIn("Showing 10", result["initial"][0]["text"])
+        self.assertEqual(result["initial"][0]["sources"], [str(value) for value in range(2, 12)])
+        self.assertIn("<img src=x>", result["initial"][0]["text"])
+        self.assertIn("does not verify an address", result["initial"][0]["text"])
+        self.assertIn("Location text is unavailable", result["initial"][1]["text"])
+        self.assertIn("0 other applied records", result["initial"][2]["text"])
+        self.assertIn("5 other applied records", result["filtered"])
         self.assertEqual(result["images"], 0)
 
     def test_signout_invalidates_and_restores_synthetic(self):

@@ -33,9 +33,10 @@ Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. Pattern reports include completed temporal,
 concentration, and descriptive-statistics results for the current scope and
 options; search and near-repeat results are not included. Partial incident
-summaries export 1–100 selected records with limited fields, but omit maps,
-photos, people and vehicle details, and related-record analysis. Optional
-agency, analyst, and handling headings are not saved.
+summaries export 1–100 selected records with limited fields and a capped list of
+other records with matching location text; text matches do not verify a place
+or relationship. Maps, photos, people and vehicle details, and other related-record
+analysis are omitted. Optional agency, analyst, and handling headings are not saved.
 
 ## Local setup
 

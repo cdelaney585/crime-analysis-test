@@ -163,9 +163,13 @@ reports until it is run again. Search and near-repeat results are not included.
 For **Selected incident summaries (partial)**, select 1–100 incidents in the
 applied feature table before exporting. Changing the working set clears the
 selection. Each summary contains a limited set of incident fields; missing values
-are labeled rather than interpreted as zero. Maps, photos, people and vehicle
-details, related-record analysis, and unlisted fields are not included. Verify
-the source records independently; the summaries are not complete case reports.
+are labeled rather than interpreted as zero. It also counts other applied
+records with matching location text, showing the first 10 in working-set order.
+The comparison ignores case and repeated whitespace but does not verify an
+address, physical location, or relationship. Missing location text cannot be
+matched. Maps, photos, people and vehicle details, other related-record analysis,
+and unlisted fields are not included. Verify source records independently; the
+summaries are not complete case reports.
 
 ## Load a portal layer
 

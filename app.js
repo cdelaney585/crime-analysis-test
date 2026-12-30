@@ -1317,10 +1317,19 @@ function selectedReportRecords() {
   return ids.map((id) => records.get(id));
 }
 
-function renderIncidentSummaries(records) {
+function renderIncidentSummaries(records, scope) {
   const printable = (value) => value == null || String(value).trim() === "" ? "Not available" : String(value);
+  const locationKey = (value) => typeof value === "string"
+    ? value.trim().replace(/\s+/g, " ").toLowerCase() : "";
+  const locations = new Map();
+  for (const record of scope) {
+    const key = locationKey(record.location);
+    if (!key) continue;
+    if (!locations.has(key)) locations.set(key, []);
+    locations.get(key).push(record);
+  }
   return `<p class="caveat">Partial incident summaries: maps, photos, people and vehicle details, ` +
-    `related-record analysis, and fields not listed here are not included. Verify source records independently.</p>` +
+    `other related-record analysis, and fields not listed here are not included. Verify source records independently.</p>` +
     records.map((record, index) => {
       const fields = [
         ["Incident ID", record.incident_id],
@@ -1338,8 +1347,32 @@ function renderIncidentSummaries(records) {
       ];
       const rows = fields.map(([label, value]) =>
         `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(printable(value))}</td></tr>`).join("");
+      const key = locationKey(record.location);
+      const matches = key ? locations.get(key) : null;
+      let related;
+      if (!matches) {
+        related = "<p>Location text is unavailable; matching records cannot be determined.</p>";
+      } else {
+        const otherCount = matches.length - 1;
+        const shown = [];
+        for (const match of matches) {
+          if (match.OBJECTID !== record.OBJECTID) shown.push(match);
+          if (shown.length === 10) break;
+        }
+        related = `<p>${otherCount} other applied records have matching location text. ` +
+          `Showing ${shown.length} in working-set order. Matching ignores case and repeated whitespace; ` +
+          `it does not verify an address, physical location, or relationship.</p>` +
+          (shown.length ? `<table><caption>Other records with matching location text</caption>` +
+            `<thead><tr><th scope="col">Incident ID</th><th scope="col">Working-set ID</th>` +
+            `${workingSet ? '<th scope="col">Source object ID</th>' : ""}</tr></thead><tbody>` +
+            shown.map((match) => `<tr><td>${escapeHtml(printable(match.incident_id))}</td>` +
+              `<td>${escapeHtml(match.OBJECTID)}</td>` +
+              `${workingSet ? `<td>${escapeHtml(printable(match.source_object_id))}</td>` : ""}</tr>`).join("") +
+            `</tbody></table>` : "");
+      }
       return `<article class="incident-summary"><h2>Selected incident ${index + 1}</h2>` +
-        `<table><caption>Incident fields</caption><tbody>${rows}</tbody></table></article>`;
+        `<table><caption>Incident fields</caption><tbody>${rows}</tbody></table>` +
+        `<section class="matching-location"><h3>Matching location text</h3>${related}</section></article>`;
     }).join("");
 }
 
@@ -1373,7 +1406,7 @@ function exportPdfReport() {
     ["Handling", $("report-banner").value]
   ].filter(([, value]) => typeof value === "string" && value.trim())
     .map(([label, value]) => `<strong>${escapeHtml(label)}:</strong> ${escapeHtml(value.trim())}<br>`).join("");
-  const reportContent = selectedRecords ? renderIncidentSummaries(selectedRecords) :
+  const reportContent = selectedRecords ? renderIncidentSummaries(selectedRecords, appliedRecords) :
     `<h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>` +
     renderTemporalReport(getTemporalReport()) +
     renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
