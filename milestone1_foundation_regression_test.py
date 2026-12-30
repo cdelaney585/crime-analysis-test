@@ -107,6 +107,17 @@ class FoundationRegressionTests(unittest.TestCase):
           document.getElementById('item-id').value = 'mock';
         }""", __import__("json").loads(options))
 
+    def install_service_with_client_layer(self):
+        self.install_service()
+        self.page.evaluate("""async () => {
+          const FeatureLayer = await window.$arcgis.import('@arcgis/core/layers/FeatureLayer.js');
+          window.testFoundation.setLayer(class {
+            constructor(options) {
+              return options.source ? new FeatureLayer(options) : new window.mockServiceClass(options);
+            }
+          });
+        }""")
+
     def test_paged_portal_filters_ids_geometry_choices_and_snapshot(self):
         self.install_service()
         result = self.page.evaluate("""async () => {
@@ -393,15 +404,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("published and configured", state["status"])
 
     def test_proximity_search_links_to_portal_working_set_incidents(self):
-        self.install_service()
-        self.page.evaluate("""async () => {
-          const FeatureLayer = await window.$arcgis.import('@arcgis/core/layers/FeatureLayer.js');
-          window.testFoundation.setLayer(class {
-            constructor(options) {
-              return options.source ? new FeatureLayer(options) : new window.mockServiceClass(options);
-            }
-          });
-        }""")
+        self.install_service_with_client_layer()
         self.page.evaluate("window.testFoundation.loadPortalItem()")
         self.page.wait_for_function("window.crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
         self.page.evaluate("""() => {
@@ -424,6 +427,35 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 0)
         self.assertTrue(self.page.evaluate("document.getElementById('proximity-run').disabled"))
+
+    def test_proximity_time_limit_on_portal_fixture_counts_missing_dates(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""() => {
+          const base = Date.parse('2024-01-01T00:00:00.000Z');
+          const offsets = [0, 2, -1, null, 3];
+          window.fixture.forEach((feature, index) => {
+            feature.attributes.incident_date = offsets[index] === null ? null : base + offsets[index] * 3600000;
+          });
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+        }""")
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        self.page.evaluate("""() => {
+          const ids = document.getElementById('working-feature-table').highlightIds;
+          ids.removeAll(); ids.add(1);
+          document.getElementById('narrative-action').click();
+        }""")
+        self.page.locator("#proximity-origin").click()
+        self.page.locator("#proximity-distance input").fill("1000000")
+        self.page.locator("#proximity-time input").fill("2")
+        self.page.locator("#proximity-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('proximity-status').textContent.includes('completed')")
+        text = self.page.locator("#proximity-results").inner_text()
+        self.assertIn("2 other incidents", text)
+        self.assertIn("1 spatial match was excluded for missing or invalid timestamps", text)
+        self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 2)
 
     def test_near_repeat_control_uses_projected_synthetic_events(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")

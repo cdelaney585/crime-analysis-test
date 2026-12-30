@@ -181,6 +181,10 @@
               Maximum distance in meters (inclusive)
               <calcite-input id="proximity-distance" type="number" min="0" max="20100000" value="500"></calcite-input>
             </calcite-label>
+            <calcite-label>
+              Maximum absolute time difference in hours (optional, inclusive)
+              <calcite-input id="proximity-time" type="number" min="0" max="90000000" placeholder="No time filter"></calcite-input>
+            </calcite-label>
             <calcite-button id="proximity-run" kind="neutral" width="full" disabled>Find nearby incidents</calcite-button>
             <p id="proximity-status" class="help-text" aria-live="polite"></p>
             <div id="proximity-results" class="concentration-results" aria-live="polite"></div>

@@ -121,7 +121,11 @@ set, excluding the origin but including other incidents at the same location.
 It requires at most 10,000 applied records; narrow filters if necessary. The
 total counts all matches and the table shows the nearest 200, with ties ordered
 by working-set ID. Select a result to open its details. Changing the working set
-clears the origin; changing the distance clears the results. Capturing a new
+clears the origin; changing either search limit clears the results. Optionally
+limit the absolute time difference in hours in either direction, measured from
+UTC instants. The origin must then have a valid timestamp; spatial matches with
+missing or invalid timestamps are excluded and counted. With the time limit
+blank, timestamps are not required. Capturing a new
 origin is explicit, so opening a result does not change it. Proximity does not
 establish a relationship or causation.
 

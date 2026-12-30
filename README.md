@@ -23,7 +23,8 @@ or emergency-response system.
   descriptive statistics, and literal M.O. search
 - Near-repeat interface prepared but disabled until its Notebook web tool is
   published and verified
-- Local geodesic proximity search around a selected incident in the applied set
+- Local geodesic proximity search around a selected incident, with an optional
+  absolute time-difference limit
 
 The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,

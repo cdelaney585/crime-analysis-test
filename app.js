@@ -1463,6 +1463,7 @@ async function initializeApp() {
     originButton: $("proximity-origin"),
     runButton: $("proximity-run"),
     distanceInput: $("proximity-distance"),
+    timeInput: $("proximity-time"),
     originStatus: $("proximity-origin-status"),
     status: $("proximity-status"),
     results: $("proximity-results")

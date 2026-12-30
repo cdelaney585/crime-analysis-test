@@ -45,13 +45,14 @@ class ProximitySearchTests(unittest.TestCase):
         self.page.evaluate("""async () => {
           document.body.innerHTML = `
             <button id="origin">Use selection</button><button id="run">Search</button>
-            <input id="distance" value="10"><p id="origin-status"></p><p id="status"></p><div id="results"></div>`;
+            <input id="distance" value="10"><input id="time" value="">
+            <p id="origin-status"></p><p id="status"></p><div id="results"></div>`;
           const {initializeProximitySearch} = await import('/proximity-search.js');
           window.snapshot = {status: 'ready', revision: 1, records: [
-            {OBJECTID: 1, incident_id: 'A', longitude: 0, latitude: 0},
-            {OBJECTID: 2, incident_id: 'B', longitude: 10, latitude: 0},
-            {OBJECTID: 3, incident_id: 'C', longitude: 11, latitude: 0},
-            {OBJECTID: 4, incident_id: '<img src=x>', longitude: 0, latitude: 0}
+            {OBJECTID: 1, incident_id: 'A', longitude: 0, latitude: 0, incident_date: '2024-01-01T00:00:00.000Z'},
+            {OBJECTID: 2, incident_id: 'B', longitude: 10, latitude: 0, incident_date: '2024-01-01T02:00:00.000Z'},
+            {OBJECTID: 3, incident_id: 'C', longitude: 11, latitude: 0, incident_date: '2024-01-01T03:00:00.000Z'},
+            {OBJECTID: 4, incident_id: '<img src=x>', longitude: 0, latitude: 0, incident_date: null}
           ]};
           window.selected = [1];
           window.holdLoad = false;
@@ -73,7 +74,8 @@ class ProximitySearchTests(unittest.TestCase):
               return {Point, geodeticDistanceOperator};
             },
             originButton: document.querySelector('#origin'), runButton: document.querySelector('#run'),
-            distanceInput: document.querySelector('#distance'), originStatus: document.querySelector('#origin-status'),
+            distanceInput: document.querySelector('#distance'), timeInput: document.querySelector('#time'),
+            originStatus: document.querySelector('#origin-status'),
             status: document.querySelector('#status'), results: document.querySelector('#results')
           });
         }""")
@@ -119,11 +121,34 @@ class ProximitySearchTests(unittest.TestCase):
         self.page.locator("#origin").click()
         self.page.locator("#run").click()
         self.page.wait_for_function("typeof window.releaseLoad === 'function'")
-        self.page.locator("#distance").fill("5")
+        self.page.locator("#time").fill("5")
         self.page.evaluate("window.releaseLoad()")
         self.page.wait_for_function("!document.querySelector('#run').disabled")
         self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
-        self.assertIn("Distance changed", self.page.locator("#status").inner_text())
+        self.assertIn("Search options changed", self.page.locator("#status").inner_text())
+
+    def test_optional_absolute_time_filter_accounts_for_missing_spatial_matches(self):
+        self.install_workflow()
+        self.page.evaluate("""() => {
+          window.snapshot.records.push(
+            {OBJECTID: 5, incident_id: 'Earlier', longitude: 1, latitude: 0, incident_date: '2023-12-31T23:00:00.000Z'},
+            {OBJECTID: 6, incident_id: 'Far missing', longitude: 20, latitude: 0, incident_date: null});
+        }""")
+        self.page.locator("#origin").click()
+        self.page.locator("#time").fill("2")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        text = self.page.locator("#results").inner_text()
+        self.assertIn("2 other incidents", text)
+        self.assertIn("1 spatial match was excluded for missing or invalid timestamps", text)
+        self.assertIn("Earlier", text)
+        self.assertIn("B", text)
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 2)
+        self.page.evaluate("window.snapshot.records[0].incident_date = null")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('failed')")
+        self.assertIn("origin needs a valid timestamp", self.page.locator("#status").inner_text())
+        self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
 
     def test_counts_all_matches_and_limits_display(self):
         self.install_workflow()
@@ -153,13 +178,18 @@ class ProximitySearchTests(unittest.TestCase):
           ];
           const errors = [];
           for (const [records, origin, distance] of cases) {
-            try { await findNearbyRecords(records, origin, distance, badOperator, () => true); }
+            try { await findNearbyRecords(records, origin, distance, null, badOperator, () => true); }
+            catch (error) { errors.push(error.message); }
+          }
+          for (const time of [-1, 90000001, NaN]) {
+            try { await findNearbyRecords([valid], 1, 5, time, badOperator, () => true); }
             catch (error) { errors.push(error.message); }
           }
           return errors;
         }""")
-        self.assertEqual(len(result), 7)
-        self.assertIn("no results were used", result[-1])
+        self.assertEqual(len(result), 10)
+        self.assertIn("no results were used", result[6])
+        self.assertTrue(all("time difference" in error for error in result[7:]))
 
     def test_actual_arcgis_geodesic_distance_at_equator(self):
         self.page.goto(f"http://127.0.0.1:{self.server.server_port}/index.html")
@@ -174,8 +204,8 @@ class ProximitySearchTests(unittest.TestCase):
             {OBJECTID: 3, longitude: 0, latitude: 0}
           ];
           const load = async () => ({Point, geodeticDistanceOperator});
-          const included = await findNearbyRecords(records, 1, 111320, load, () => true);
-          const excluded = await findNearbyRecords(records, 1, 111319, load, () => true);
+          const included = await findNearbyRecords(records, 1, 111320, null, load, () => true);
+          const excluded = await findNearbyRecords(records, 1, 111319, null, load, () => true);
           return {included: included.matches.map(m => ({id: m.record.OBJECTID, distance: m.distance})),
             excluded: excluded.matches.map(m => m.record.OBJECTID)};
         }""")
