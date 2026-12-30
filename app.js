@@ -5,6 +5,7 @@ import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistic
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
 import { initializeProximitySearch } from "./proximity-search.js";
+import { initializeConvexHull } from "./convex-hull.js";
 
 const $arcgisReady = new Promise((resolve) => {
   if (window.$arcgis) resolve(window.$arcgis);
@@ -28,6 +29,7 @@ let syntheticLayer;
 let activeFeatureLayer;
 let sketchLayer;
 let proximityLayer;
+let hullLayer;
 let selectionRequest = 0;
 let signedInCredential = null;
 let workingSetRequest = 0;
@@ -246,6 +248,8 @@ async function initializeArcGIS() {
   $("map-sketch").layer = sketchLayer;
   proximityLayer = new GraphicsLayer({ title: "Temporary proximity results", listMode: "hide", visible: false });
   view.map.add(proximityLayer);
+  hullLayer = new GraphicsLayer({ title: "Temporary convex hull", listMode: "hide", visible: false });
+  view.map.add(hullLayer);
   mapElement.addEventListener("arcgisViewClick", selectMapFeatures);
 
   if (appConfig.appId.startsWith("REPLACE")) {
@@ -280,6 +284,21 @@ function showProximityGraphics(result) {
   proximityLayer.addMany(graphics);
   view.map.reorder(proximityLayer, view.map.layers.length - 1);
   proximityLayer.visible = true;
+}
+
+function showConvexHull(hull) {
+  hullLayer.visible = false;
+  hullLayer.removeAll();
+  if (!hull) return;
+  hullLayer.add(new Graphic({
+    geometry: hull,
+    symbol: {
+      type: "simple-fill", color: [0, 122, 194, 0.15],
+      outline: { color: "#007ac2", width: 2 }
+    }
+  }));
+  view.map.reorder(hullLayer, view.map.layers.length - 1);
+  hullLayer.visible = true;
 }
 
 async function checkSignIn() {
@@ -1588,6 +1607,22 @@ async function initializeApp() {
     originStatus: $("proximity-origin-status"),
     status: $("proximity-status"),
     results: $("proximity-results")
+  });
+  initializeConvexHull({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    getSelectedIds: () => $("working-feature-table").highlightIds?.toArray() || [],
+    selectionTarget: $("working-feature-table"),
+    loadOperator: async () => {
+      const [Multipoint, convexHullOperator] = await window.$arcgis.import([
+        "@arcgis/core/geometry/Multipoint.js",
+        "@arcgis/core/geometry/operators/convexHullOperator.js"
+      ]);
+      return { Multipoint, convexHullOperator };
+    },
+    setMapHull: showConvexHull,
+    runButton: $("hull-run"),
+    clearButton: $("hull-clear"),
+    status: $("hull-status")
   });
 
   $("apply-filter").addEventListener("click", () => {

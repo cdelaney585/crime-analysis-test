@@ -25,6 +25,7 @@ or emergency-response system.
   published and verified
 - Local geodesic proximity search around a selected incident, with an optional
   absolute time-difference limit and temporary map markers for displayed results
+- Temporary planar convex-hull visualization for selected applied incidents
 
 The left rail includes **Analyze** tools and narrative **Search**; the right
 rail separates selected-feature **Details**, **Explore** charts and patterns,
@@ -32,7 +33,7 @@ and **Report** export.
 Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. Pattern reports include completed temporal,
 concentration, and descriptive-statistics results for the current scope and
-options; search and near-repeat results are not included. Partial incident
+options; hulls, search and near-repeat results are not included. Partial incident
 summaries export 1–100 selected records with limited fields and a capped list of
 other records with matching location text; text matches do not verify a place
 or relationship. Maps, photos, people and vehicle details, and other related-record

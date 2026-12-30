@@ -480,6 +480,47 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("1 spatial match was excluded for missing or invalid timestamps", text)
         self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 2)
 
+    def test_convex_hull_uses_selected_portal_incidents_and_clears_on_selection_change(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""() => {
+          const points = [[-87,41],[-86,41],[-86,42],[-87,42],[-86.5,41.5]];
+          window.fixture.forEach((feature, index) => {
+            [feature.geometry.x, feature.geometry.y] = points[index];
+          });
+        }""")
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        self.page.evaluate("""() => {
+          const ids = document.getElementById('working-feature-table').highlightIds;
+          ids.removeAll(); ids.addMany([1, 2, 3, 4, 5]);
+          document.getElementById('analysis-action').click();
+          document.getElementById('hull-block').expanded = true;
+        }""")
+        self.page.wait_for_function(
+            "document.getElementById('hull-status').textContent.includes('selection changed')")
+        self.page.locator("#hull-run").click()
+        self.page.wait_for_function("document.getElementById('hull-status').textContent.includes('hull created')")
+        result = self.page.evaluate("""() => {
+          const layer = document.getElementById('main-map').view.map.layers
+            .find(item => item.title === 'Temporary convex hull');
+          return {visible: layer.visible, count: layer.graphics.length,
+            ring: layer.graphics.getItemAt(0).geometry.rings[0],
+            selected: document.getElementById('working-feature-table').highlightIds.toArray()};
+        }""")
+        self.assertTrue(result["visible"])
+        self.assertEqual(result["count"], 1)
+        self.assertEqual({tuple(point) for point in result["ring"]},
+                         {(-87, 41), (-86, 41), (-86, 42), (-87, 42)})
+        self.assertEqual(result["selected"], [1, 2, 3, 4, 5])
+        self.page.evaluate("document.getElementById('working-feature-table').highlightIds.remove(5)")
+        self.page.wait_for_function(
+            "document.getElementById('hull-status').textContent.includes('selection changed')")
+        self.assertEqual(self.page.evaluate("""() => {
+          const layer = document.getElementById('main-map').view.map.layers
+            .find(item => item.title === 'Temporary convex hull');
+          return [layer.visible, layer.graphics.length];
+        }"""), [False, 0])
+
     def test_near_repeat_control_uses_projected_synthetic_events(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")
         source = source.replace("isSignedIn: () => !!signedInCredential",

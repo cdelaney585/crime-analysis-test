@@ -47,10 +47,11 @@ jobs:
           test -f near-repeat-client.js
           test -f near-repeat-workflow.js
           test -f proximity-search.js
+          test -f convex-hull.js
           test -f narrative-search.js
           test -f narrative-search-workflow.js
           mkdir site
-          cp index.html styles.css app.js config.js web-tool.js analysis-report.js temporal-profile.js temporal-workflow.js concentration-80-20.js concentration-80-20-workflow.js descriptive-statistics.js descriptive-statistics-workflow.js near-repeat-client.js near-repeat-workflow.js proximity-search.js narrative-search.js narrative-search-workflow.js site/
+          cp index.html styles.css app.js config.js web-tool.js analysis-report.js temporal-profile.js temporal-workflow.js concentration-80-20.js concentration-80-20-workflow.js descriptive-statistics.js descriptive-statistics-workflow.js near-repeat-client.js near-repeat-workflow.js proximity-search.js convex-hull.js narrative-search.js narrative-search-workflow.js site/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

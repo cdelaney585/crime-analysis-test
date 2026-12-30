@@ -15,9 +15,9 @@ session. A loaded portal layer and its selected details are removed on sign-out.
 
 ## Rails and panes
 
-The left rail opens **Filters**, **Data**, **Sketch**, **Analyze** for temporal
-profile, concentration, and statistics, and **Search** for synthetic narrative
-search. The right rail offers **Details** for selected features, **Explore**
+The left rail opens **Filters**, **Data**, **Sketch**, **Analyze** for spatial,
+temporal, concentration, and statistics tools, and **Search** for proximity
+and synthetic narrative search. The right rail offers **Details** for selected features, **Explore**
 for charts and patterns, and **Report** for PDF export. Select the active
 rail button or the pane's close button to close it. On a narrow screen, one pane
 opens over the map at a time; close it to see the map. Moving between panes
@@ -63,9 +63,20 @@ records, not causation claims or forecasts.
 Grid cells are 0.02 degrees in latitude and longitude; their counts are not
 statistical hot spots.
 
-## Analyze counts and time
+## Analyze space, counts, and time
 
 Open **Analyze** on the left rail for the following tools.
+
+For a **Convex hull of selected incidents**, select 3–10,000 records in the
+applied feature table, then select **Create convex hull**. ArcGIS calculates a
+planar hull locally in WGS 84 longitude/latitude and displays it as a temporary
+map polygon. It requires at least three distinct, non-collinear locations; it
+does not support longitude spans of 180 degrees or more or points outside the
+map's Web Mercator latitude range. Distortion increases over large areas. The
+hull describes only the selected points, not a hot spot, risk area, legal
+boundary, or forecast. It is not saved and clears when the selection or working
+set changes, or when **Clear convex hull** is selected. Zoom to the area if
+needed.
 
 The **Temporal profile** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users
@@ -163,7 +174,7 @@ The default **Pattern report** includes detected summaries and, when completed
 for the current working set and options, the temporal profile, 80/20 concentration,
 and descriptive statistics with their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
-reports until it is run again. Search and near-repeat results are not included.
+reports until it is run again. Hulls, search, and near-repeat results are not included.
 
 For **Selected incident summaries (partial)**, select 1–100 incidents in the
 applied feature table before exporting. Changing the working set clears the

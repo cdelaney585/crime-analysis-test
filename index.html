@@ -27,7 +27,7 @@
           <calcite-action id="filters-action" text="Filters" label="Analysis filters" icon="filter" data-pane="filters-pane"></calcite-action>
           <calcite-action id="data-action" text="Data" label="Data source" icon="data" data-pane="data-pane"></calcite-action>
           <calcite-action id="sketch-action" text="Sketch" label="Temporary sketches" icon="pencil" data-pane="sketch-pane"></calcite-action>
-          <calcite-action id="analysis-action" text="Analyze" label="Analyze counts and time" icon="analysis" data-pane="analysis-pane"></calcite-action>
+          <calcite-action id="analysis-action" text="Analyze" label="Analyze space, counts, and time" icon="analysis" data-pane="analysis-pane"></calcite-action>
           <calcite-action id="narrative-action" text="Search" label="Search incidents" icon="search" data-pane="narrative-pane"></calcite-action>
         </calcite-action-bar>
         <calcite-panel id="filters-pane" heading="Analysis filters" description="Set the incident scope" hidden>
@@ -101,9 +101,15 @@
             <arcgis-feature-table id="working-feature-table" reference-element="#main-map"></arcgis-feature-table>
           </calcite-block>
         </calcite-panel>
-        <calcite-panel id="analysis-pane" heading="Analyze counts and time" description="Run synthetic-data analysis tools" hidden>
+        <calcite-panel id="analysis-pane" heading="Analyze space, counts, and time" description="Analyze applied incidents" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close analysis tools"></calcite-action>
           <p class="help-text">Choose a tool below. Results use the applied working set; changing it clears prior results.</p>
+          <calcite-block id="hull-block" heading="Convex hull of selected incidents">
+            <p class="help-text">Select 3–10,000 incidents in the feature table. A planar hull is calculated locally in longitude/latitude and drawn temporarily on the map; it is not a hot spot, risk area, or forecast. Distortion increases over large areas. Longitudes spanning 180 degrees or more and points outside the map's Web Mercator latitude range are not supported.</p>
+            <calcite-button id="hull-run" kind="neutral" width="full">Create convex hull</calcite-button>
+            <calcite-button id="hull-clear" kind="neutral" width="full" disabled>Clear convex hull</calcite-button>
+            <p id="hull-status" class="help-text" aria-live="polite"></p>
+          </calcite-block>
           <calcite-block heading="Temporal profile" expanded>
             <p class="help-text">Prototype: built-in synthetic data only. Counts use a fixed UTC offset and do not adjust for daylight saving.</p>
             <calcite-label>
@@ -245,7 +251,7 @@
         </calcite-panel>
         <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
-          <p class="help-text">Pattern reports include completed temporal, 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text; maps, photos, and other related-record analysis are not included. Search and near-repeat results are not included.</p>
+          <p class="help-text">Pattern reports include completed temporal, 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text; maps, photos, and other related-record analysis are not included. Hulls, search, and near-repeat results are not included.</p>
           <calcite-label>
             Report type
             <calcite-select id="report-type">
