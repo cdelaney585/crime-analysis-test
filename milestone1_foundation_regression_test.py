@@ -303,6 +303,7 @@ class FoundationRegressionTests(unittest.TestCase):
 
     def test_80_20_analysis_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")
+        source = source.replace("district: district,", "district: '<img src=x onerror=alert(1)>',")
         source = source.replace("isSignedIn: () => !!signedInCredential",
                                 "isSignedIn: () => true")
         source = source.replace(
@@ -355,6 +356,31 @@ class FoundationRegressionTests(unittest.TestCase):
                             json.loads(submitted["params"]["records_json"])))
         self.assertEqual(submitted["rows"], result["group_count"])
         self.assertIn("Observed", submitted["accessible"])
+        report = self.page.evaluate("""() => {
+          window.open = () => ({document: {write: value => {window.reportHtml = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const doc = new DOMParser().parseFromString(window.reportHtml, 'text/html');
+          const section = [...doc.querySelectorAll('section')].find(
+            element => element.querySelector('h2')?.textContent === '80/20 group concentration');
+          const ui = document.getElementById('concentration-results');
+          const rows = root => [...root.querySelectorAll('tbody tr')].map(row => row.textContent);
+          return {text: section.textContent, rows: rows(section), uiRows: rows(ui),
+            notes: [...ui.querySelectorAll('p')].map(p => p.textContent),
+            images: section.querySelectorAll('img').length};
+        }""")
+        self.assertIn("Field: District", report["text"])
+        self.assertIn("not vendor-equivalent", report["text"])
+        self.assertEqual(report["rows"], report["uiRows"])
+        self.assertTrue(all(note in report["text"] for note in report["notes"]))
+        self.assertIn("<img src=x onerror=alert(1)>", report["text"])
+        self.assertEqual(report["images"], 0)
+        self.page.evaluate("""() => {
+          const input = document.getElementById('concentration-group');
+          input.value = 'crime_type'; input.dispatchEvent(new Event('change'));
+          document.getElementById('export-pdf').click();
+        }""")
+        self.assertIn("No completed result for 80/20 group concentration is included.",
+                      self.page.evaluate("window.reportHtml"))
 
     def test_statistics_analysis_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")
@@ -401,6 +427,19 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(json.loads(submission["parameters"]["records_json"]),
                          [{"victim_count": record.get("victim_count")} for record in records])
         self.assertEqual(self.page.locator("#statistics-results tbody tr").count(), 11)
+        report = self.page.evaluate("""() => {
+          window.open = () => ({document: {write: value => {window.reportHtml = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const doc = new DOMParser().parseFromString(window.reportHtml, 'text/html');
+          const section = [...doc.querySelectorAll('section')].find(
+            element => element.querySelector('h2')?.textContent === 'Descriptive statistics');
+          const ui = document.getElementById('statistics-results');
+          const rows = root => [...root.querySelectorAll('tbody tr')].map(row => row.textContent);
+          return {text: section.textContent, rows: rows(section), uiRows: rows(ui)};
+        }""")
+        self.assertIn("Field: Victim count", report["text"])
+        self.assertIn("Quartiles use linear interpolation", report["text"])
+        self.assertEqual(report["rows"], report["uiRows"])
         revision = self.page.evaluate("crimeAnalysisDataFoundation.getSnapshot().revision")
         self.page.evaluate("document.getElementById('report-action').click()")
         self.page.evaluate("document.getElementById('data-action').click()")
@@ -409,6 +448,9 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("crimeAnalysisDataFoundation.getSnapshot().revision"), revision)
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#statistics-results tbody tr").count(), 0)
+        self.page.evaluate("document.getElementById('export-pdf').click()")
+        self.assertIn("No completed result for Descriptive statistics is included.",
+                      self.page.evaluate("window.reportHtml"))
 
     def test_narrative_search_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")

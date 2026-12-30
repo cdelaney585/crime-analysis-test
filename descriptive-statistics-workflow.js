@@ -1,5 +1,6 @@
 import { runWebTool, validateWebToolUrl } from "./web-tool.js";
 import { descriptiveStatisticsParameters, parseDescriptiveStatisticsResult } from "./descriptive-statistics.js";
+import { captureAnalysisResult } from "./analysis-report.js";
 
 const METRICS = [
   ["sum", "Sum"],
@@ -58,6 +59,7 @@ export function initializeDescriptiveStatisticsWorkflow({
   runButton, cancelButton, attributeInput, status, results
 }) {
   let activeRun = null;
+  let reportResult = null;
   let configurationError = "";
   try {
     validateWebToolUrl(toolUrl, trustedOrigins);
@@ -71,8 +73,12 @@ export function initializeDescriptiveStatisticsWorkflow({
     runButton.disabled = !configured || !!activeRun;
     cancelButton.disabled = !activeRun?.job || !!activeRun.cancelRequested;
   };
-  const invalidate = () => {
+  const clearResult = () => {
+    reportResult = null;
     results.replaceChildren();
+  };
+  const invalidate = () => {
+    clearResult();
     if (activeRun) {
       activeRun.invalidated = true;
       status.textContent = "The applied set or selected attribute changed. The previous job may continue, but its result will not be used.";
@@ -103,7 +109,7 @@ export function initializeDescriptiveStatisticsWorkflow({
   });
   runButton.addEventListener("click", async () => {
     if (activeRun || !configured) return;
-    results.replaceChildren();
+    clearResult();
     if (!isSignedIn()) {
       status.textContent = "Sign in before running the descriptive statistics Notebook web tool.";
       return;
@@ -159,8 +165,16 @@ export function initializeDescriptiveStatisticsWorkflow({
       }
       const result = parseDescriptiveStatisticsResult(response.outputs.statistics_json, snapshot.records, attribute);
       renderResult(results, result, attribute === "victim_count" ? "victim count" : "suspect count");
+      reportResult = {
+        revision: run.revision,
+        field: attribute,
+        sourceLabel: snapshot.sourceLabel,
+        createdAt: new Date().toISOString(),
+        content: captureAnalysisResult(results)
+      };
       status.textContent = `Descriptive statistics completed for ${snapshot.sourceLabel}.`;
     } catch (error) {
+      clearResult();
       if (run.invalidated) {
         status.textContent = "The working set changed; the previous job result was discarded.";
       } else if (run.cancelRequested) {
@@ -175,4 +189,12 @@ export function initializeDescriptiveStatisticsWorkflow({
   });
   invalidate();
   updateControls();
+  return {
+    getReport() {
+      const current = getSnapshot();
+      return reportResult && isSignedIn() && current?.status === "ready" && !current.incomplete &&
+        current.source === "synthetic" && current.revision === reportResult.revision &&
+        attributeInput.value === reportResult.field ? reportResult : null;
+    }
+  };
 }

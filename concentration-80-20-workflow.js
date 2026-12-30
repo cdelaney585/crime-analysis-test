@@ -1,5 +1,6 @@
 import { runWebTool, validateWebToolUrl } from "./web-tool.js";
 import { concentrationParameters, parseConcentrationResult } from "./concentration-80-20.js";
+import { captureAnalysisResult } from "./analysis-report.js";
 
 function safeError(error) {
   return String(error?.message || "Unexpected error")
@@ -79,6 +80,7 @@ export function initializeConcentrationWorkflow({
   runButton, cancelButton, groupInput, status, results
 }) {
   let activeRun = null;
+  let reportResult = null;
   let configurationError = "";
   try {
     validateWebToolUrl(toolUrl, trustedOrigins);
@@ -88,7 +90,10 @@ export function initializeConcentrationWorkflow({
       : "Configure a trusted HTTPS 80/20 Notebook web tool before running this analysis.";
   }
   const configured = !configurationError;
-  const clearResult = () => results.replaceChildren();
+  const clearResult = () => {
+    reportResult = null;
+    results.replaceChildren();
+  };
   const updateControls = () => {
     runButton.disabled = !configured || !!activeRun;
     cancelButton.disabled = !activeRun?.job;
@@ -187,9 +192,17 @@ export function initializeConcentrationWorkflow({
         result.outputs.concentration_json, snapshot.records, groupAttribute
       );
       renderResult(results, parsed);
+      reportResult = {
+        revision: run.revision,
+        field: groupAttribute,
+        sourceLabel: snapshot.sourceLabel,
+        createdAt: new Date().toISOString(),
+        content: captureAnalysisResult(results)
+      };
       status.textContent = `80/20 concentration completed for ${snapshot.sourceLabel}. ` +
         "This is a descriptive summary of the submitted synthetic groups only.";
     } catch (error) {
+      clearResult();
       if (run.invalidated) {
         status.textContent = "The working set changed; the previous job result was discarded.";
       } else if (run.cancelRequested) {
@@ -204,4 +217,12 @@ export function initializeConcentrationWorkflow({
   });
   invalidate();
   updateControls();
+  return {
+    getReport() {
+      const current = getSnapshot();
+      return reportResult && isSignedIn() && current?.status === "ready" && !current.incomplete &&
+        current.source === "synthetic" && current.revision === reportResult.revision &&
+        groupInput.value === reportResult.field ? reportResult : null;
+    }
+  };
 }

@@ -36,6 +36,8 @@ let appliedFilters = null;
 let workingStatus = "loading";
 let snapshotRevision = 0;
 let getTemporalReport = () => null;
+let getConcentrationReport = () => null;
+let getStatisticsReport = () => null;
 
 function notifyWorkingSet() {
   snapshotRevision++;
@@ -1279,6 +1281,19 @@ function renderTemporalReport(report) {
     `${timeline}</section>`;
 }
 
+function renderSummaryReport(report, title, fieldLabels, method) {
+  if (!report) return `<p>No completed result for ${escapeHtml(title)} is included.</p>`;
+  const { content } = report;
+  const headers = content.columns.map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join("");
+  const rows = content.rows.map((row) => `<tr>${row.map((cell, index) => index === 0
+    ? `<th scope="row">${escapeHtml(cell)}</th>` : `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("");
+  return `<section><h2>${escapeHtml(title)}</h2>` +
+    `<p>Source: ${escapeHtml(report.sourceLabel)}. Field: ${escapeHtml(fieldLabels[report.field])}. ` +
+    `Completed: ${escapeHtml(report.createdAt)}.</p><p>${escapeHtml(method)}</p>` +
+    content.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join("") +
+    `<table><caption>${escapeHtml(content.caption)}</caption><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></section>`;
+}
+
 function exportPdfReport() {
   if (workingStatus !== "ready" || !appliedFilters) return;
   const start = appliedFilters.start;
@@ -1303,6 +1318,12 @@ function exportPdfReport() {
   <div class="meta"><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br><strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(workingSet ? workingSet.excludedMissingDate : 0)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
   <h2>Detected patterns</h2><p>${escapeHtml(patternText).replace(/\n/g, "<br>")}</p>
   ${renderTemporalReport(getTemporalReport())}
+  ${renderSummaryReport(getConcentrationReport(), "80/20 group concentration",
+    { district: "District", crime_type: "Crime type", offense: "Offense description" },
+    "Descriptive counts of synthetic groups only. Top-fifth size is the ceiling of one fifth of observed groups; missing groups are excluded. This does not infer geography, rates, causation, or future outcomes, and is not vendor-equivalent.")}
+  ${renderSummaryReport(getStatisticsReport(), "Descriptive statistics",
+    { victim_count: "Victim count", suspect_count: "Suspect count" },
+    "Descriptive summaries of synthetic count values only; not rates, causation, or future outcomes.")}
   <p class="caveat"><strong>Caution:</strong> Exploratory analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
   <script>window.onload=()=>window.print()</script></body></html>`);
   reportWindow.document.close();
@@ -1356,7 +1377,7 @@ async function initializeApp() {
     timeline: $("temporal-timeline")
   });
   getTemporalReport = temporalWorkflow.getReport;
-  initializeConcentrationWorkflow({
+  const concentrationWorkflow = initializeConcentrationWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,
     loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
@@ -1368,7 +1389,8 @@ async function initializeApp() {
     status: $("concentration-status"),
     results: $("concentration-results")
   });
-  initializeDescriptiveStatisticsWorkflow({
+  getConcentrationReport = concentrationWorkflow.getReport;
+  const statisticsWorkflow = initializeDescriptiveStatisticsWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,
     loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
@@ -1380,6 +1402,7 @@ async function initializeApp() {
     status: $("statistics-status"),
     results: $("statistics-results")
   });
+  getStatisticsReport = statisticsWorkflow.getReport;
   initializeNarrativeSearchWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,
