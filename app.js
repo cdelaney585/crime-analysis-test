@@ -5,6 +5,7 @@ import { initializeBeforeAfterWorkflow } from "./before-after-workflow.js";
 import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
+import { initializeLocalCountStatistics } from "./local-count-statistics.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
 import { initializeLocalLexiconWorkflow } from "./local-lexicon-workflow.js";
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
@@ -51,6 +52,7 @@ let getLocalTemporalReport = () => null;
 let getBeforeAfterReport = () => null;
 let getConcentrationReport = () => null;
 let getStatisticsReport = () => null;
+let getLocalStatisticsReport = () => null;
 let getFrequencyReport = () => null;
 
 function notifyWorkingSet() {
@@ -1501,6 +1503,9 @@ function exportPdfReport() {
     renderSummaryReport(getStatisticsReport(), "Descriptive statistics",
       { victim_count: "Victim count", suspect_count: "Suspect count" },
       "Descriptive summaries of synthetic count values only; not rates, causation, or future outcomes.") +
+    renderSummaryReport(getLocalStatisticsReport(), "Local count statistics",
+      { victim_count: "Victim count", suspect_count: "Suspect count" },
+      "Descriptive summaries of applied count values only; not rates, causation, or predictions.") +
     renderSummaryReport(getFrequencyReport(), "Frequency table",
       { district: "District", crime_type: "Crime type", offense: "Offense description", location: "Location text" },
       "Counts use all applied records, grouped by trimmed, case-sensitive text values. The table displays at most 200 values. Percentages use nonblank records. Location text is not a verified address; these are not rates, causation, or predictions.");
@@ -1632,6 +1637,14 @@ async function initializeApp() {
     results: $("statistics-results")
   });
   getStatisticsReport = statisticsWorkflow.getReport;
+  const localStatisticsWorkflow = initializeLocalCountStatistics({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    fieldInput: $("local-statistics-attribute"),
+    runButton: $("local-statistics-run"),
+    status: $("local-statistics-status"),
+    results: $("local-statistics-results")
+  });
+  getLocalStatisticsReport = localStatisticsWorkflow.getReport;
   const frequencyWorkflow = initializeFrequencyTable({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     fieldInput: $("frequency-field"),

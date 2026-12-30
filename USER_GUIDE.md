@@ -142,7 +142,16 @@ This describes supplied group counts only; it does not infer geography, rates,
 causation, or future outcomes, and does not claim equivalence to a vendor product.
 Changing the working set clears prior results; in-progress stale results are discarded.
 
-The **Descriptive statistics** prototype summarizes synthetic victim or suspect
+The **Count statistics (local)** tool summarizes mapped victim or suspect
+counts in the complete applied synthetic or portal working set of up to 10,000
+records. Select a mapped field under **Data** first. Values must be whole numbers
+from zero through 1,000,000,000; other values are counted as invalid and blank
+values as missing. Quartiles use linear interpolation, and sample variance and
+standard deviation require at least two valid values. Calculations stay in the
+browser, and changing the working set or field clears the result. These are
+descriptive recorded counts, not rates, causation, or predictions.
+
+The **Descriptive statistics (synthetic Notebook)** prototype summarizes synthetic victim or suspect
 counts using a configured Notebook web tool. It sends only the selected count
 values and checks the results against the submitted values. Quartiles use linear
 interpolation; sample variance and standard deviation require at least two valid
@@ -249,7 +258,7 @@ not included.
 
 The default **Pattern report** includes detected summaries and, when completed
 for the current working set and options, both temporal profiles, local before/after counts, 80/20 concentration,
-descriptive statistics, and frequency table with their methods and completion times. Changing the
+descriptive statistics, local count statistics, and frequency table with their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
 reports until it is run again. Hulls, aoristic, search, and near-repeat results
 are not included.

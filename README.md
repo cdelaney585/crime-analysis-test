@@ -29,6 +29,7 @@ or emergency-response system.
 - Local weekday/hour and hour-to-year temporal counts for applied incidents,
   with a fixed UTC offset and explicit missing/invalid timestamp counts
 - Local descriptive before/after incident counts for equal-duration UTC periods
+- Local descriptive victim and suspect count statistics for mapped applied records
 - Local literal M.O. search for complete synthetic or portal working sets,
   with links to matching incidents and explicit ASCII-boundary limitations
 - Temporary planar convex-hull visualization for selected applied incidents

@@ -22,7 +22,7 @@ function safeError(error) {
     .replace(/((?:token|access_token|code)\s*[=:]\s*)[^\s&,]+/gi, "$1[redacted]");
 }
 
-function renderResult(container, result, label) {
+export function renderResult(container, result, label) {
   const summary = document.createElement("p");
   summary.className = "help-text";
   summary.textContent = `${result.valid_count} of ${result.total_records} records had valid values; ` +

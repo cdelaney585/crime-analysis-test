@@ -140,6 +140,8 @@ fields, and a sublayer with incompatible geometry or unsupported object-ID queri
 Verify that the map, accessible feature table, incident count, charts, patterns,
 selected-feature details, and report all show the same filtered record set.
 Verify that unapplied weekday edits do not change the report, and Reset restores All days.
+For local count statistics, verify a mapped numeric fixture with valid, missing,
+and invalid counts, and confirm the result and report clear after filter changes.
 The app reports incomplete transfer or missing required mappings instead of
 combining a portal count with synthetic summaries.
 Verify table selection and map highlighting in the target browser and SDK version.

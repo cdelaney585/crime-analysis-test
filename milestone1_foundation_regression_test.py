@@ -235,6 +235,50 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(result["status"], "ready")
         self.assertEqual([r["OBJECTID"] for r in result["records"]], [2, 3])
 
+    def test_local_count_statistics_follow_portal_filters_and_report(self):
+        self.install_service()
+        result = self.page.evaluate("""async () => {
+          const Base = window.mockServiceClass;
+          window.mockServiceClass = class extends Base {
+            constructor(...args) {
+              super(...args);
+              this.fields.push({name:'victim_count', type:'double'});
+            }
+          };
+          const values = [1, 2, null, 1.5, 4];
+          fixture.forEach((f, index) => { f.attributes.victim_count = values[index]; });
+          const FeatureLayer = await window.$arcgis.import('@arcgis/core/layers/FeatureLayer.js');
+          testFoundation.setLayer(class {
+            constructor(options) {
+              return options.source ? new FeatureLayer(options) : new window.mockServiceClass(options);
+            }
+          });
+          await testFoundation.loadPortalItem();
+          document.getElementById('local-statistics-run').click();
+          const initial = document.getElementById('local-statistics-results').textContent;
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const report = html;
+          document.getElementById('crime-filter').value = 'OTHER';
+          document.getElementById('apply-filter').click();
+          document.getElementById('export-pdf').click();
+          const clearedReport = html;
+          document.getElementById('local-statistics-run').click();
+          const filtered = document.getElementById('local-statistics-results').textContent;
+          document.getElementById('local-statistics-attribute').value = 'suspect_count';
+          document.getElementById('local-statistics-attribute').dispatchEvent(new Event('change'));
+          document.getElementById('local-statistics-run').click();
+          const missing = document.getElementById('local-statistics-status').textContent;
+          return {initial, report, clearedReport, filtered, missing};
+        }""")
+        self.assertIn("3 of 5 records had valid values; 1 were missing and 1 were invalid", result["initial"])
+        self.assertIn("Mapped field: victim_count", result["initial"])
+        self.assertIn("<h2>Local count statistics</h2>", result["report"])
+        self.assertIn("No completed result for Local count statistics is included.", result["clearedReport"])
+        self.assertIn("1 of 2 records had valid values; 0 were missing and 1 were invalid", result["filtered"])
+        self.assertIn("selected count field is not mapped", result["missing"])
+
     def test_portal_weekday_uses_browser_local_dst_and_missing_dates(self):
         self.install_service_with_client_layer()
         result = self.page.evaluate("""async () => {

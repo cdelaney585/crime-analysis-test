@@ -196,7 +196,20 @@
             <p id="concentration-status" class="help-text" aria-live="polite">Configure a trusted HTTPS 80/20 Notebook web tool before running this analysis.</p>
             <div id="concentration-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
-          <calcite-block heading="Descriptive statistics" expanded>
+          <calcite-block heading="Count statistics (local)">
+            <p class="help-text">Summarize victim or suspect counts locally for up to 10,000 applied records. Whole-number values from 0 to 1,000,000,000 are valid; missing and invalid values are reported. This describes recorded values, not rates, causation, or predictions.</p>
+            <calcite-label>
+              Incident attribute
+              <calcite-select id="local-statistics-attribute">
+                <calcite-option value="victim_count" label="Victim count" selected></calcite-option>
+                <calcite-option value="suspect_count" label="Suspect count"></calcite-option>
+              </calcite-select>
+            </calcite-label>
+            <calcite-button id="local-statistics-run" kind="neutral" width="full">Run local count statistics</calcite-button>
+            <p id="local-statistics-status" class="help-text" aria-live="polite"></p>
+            <div id="local-statistics-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
+          <calcite-block heading="Descriptive statistics (synthetic Notebook)" expanded>
             <p class="help-text">Prototype: built-in synthetic data only. Summaries describe selected counts, not rates, causation, or future outcomes.</p>
             <calcite-label>
               Incident attribute
