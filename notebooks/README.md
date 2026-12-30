@@ -83,6 +83,20 @@ the app or deployed by the allowlisted Pages workflow. It does not derive area
 membership or counts from the applied working set, establish source coverage, or
 verify that areas are disjoint. No vendor equivalence is asserted.
 
+The standalone `series_candidates.py` module is an unpublished synthetic-only
+prototype, not a Notebook web tool or app feature. Callers must explicitly
+declare `synthetic_data=True`; that declaration and the projected-meter
+coordinate system are not verified. Each JSON record must contain exactly a
+unique `source_record_id`, UTC `timestamp` ending in `Z`, and numeric `x` and
+`y` projected-meter coordinates. For example, call
+`series_candidates(records_json, 10, 5, synthetic_data=True)` for thresholds of
+10 seconds and 5 meters. It groups incidents by transitive connected
+components of pairs within caller-supplied time and planar-distance thresholds.
+Members of a group need not be directly similar, and floating-point conversion
+can affect threshold boundaries. The result is not validated series detection,
+identity resolution, evidence of relationships, significance, or a prediction.
+Do not use real records or interpret its groups operationally.
+
 Each notebook embeds its corresponding Python implementation so it does not
 depend on the author's workspace. After changing an implementation, update its
 notebook implementation cell and run:
@@ -101,6 +115,7 @@ python -m unittest discover -s tests -p test_before_after_counts.py -v
 python -m unittest discover -s tests -p test_response_time_summary.py -v
 python -m unittest discover -s tests -p test_cad_workload.py -v
 python -m unittest discover -s tests -p test_weighted_displacement.py -v
+python -m unittest discover -s tests -p test_series_candidates.py -v
 ```
 
 From the repository root, test the experimental browser calculation with

@@ -25,3 +25,5 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_local_*.py' -v
       - name: Run grouped before-and-after browser tests
         run: python -m unittest discover -s tests -p 'test_grouped_before_after.py' -v
+      - name: Run synthetic series prototype tests
+        run: python -m unittest discover -s tests -p 'test_series_candidates.py' -v
