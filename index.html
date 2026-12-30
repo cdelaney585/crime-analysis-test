@@ -200,8 +200,17 @@
             </calcite-label>
             <calcite-label>
               Maximum absolute time difference in hours (optional, inclusive)
-              <calcite-input id="proximity-time" type="number" min="0" max="90000000" placeholder="No time filter"></calcite-input>
+              <calcite-input id="proximity-time" type="number" min="0" max="90000000" placeholder="No maximum"></calcite-input>
             </calcite-label>
+            <calcite-label>
+              Time direction relative to origin
+              <calcite-select id="proximity-direction">
+                <calcite-option value="either" label="Either direction" selected></calcite-option>
+                <calcite-option value="before" label="At or before origin"></calcite-option>
+                <calcite-option value="after" label="At or after origin"></calcite-option>
+              </calcite-select>
+            </calcite-label>
+            <p class="help-text">Before and after include incidents at the origin's exact timestamp. Restricting direction or setting a time limit requires valid timestamps.</p>
             <calcite-button id="proximity-run" kind="neutral" width="full" disabled>Find nearby incidents</calcite-button>
             <calcite-button id="proximity-map" kind="neutral" width="full" disabled>Show results on map</calcite-button>
             <p class="help-text">The optional map display marks the origin with a blue square and up to 200 displayed matches with orange rings. Markers are temporary and do not change the selection.</p>

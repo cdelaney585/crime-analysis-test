@@ -25,8 +25,8 @@ or emergency-response system.
   published and verified
 - Synthetic aoristic time-span interface prepared but disabled until its
   Notebook web tool is published and verified
-- Local geodesic proximity search around a selected incident, with an optional
-  absolute time-difference limit and temporary map markers for displayed results
+- Local geodesic proximity search around a selected incident, with optional
+  time direction and difference limits and temporary map markers for displayed results
 - Temporary planar convex-hull visualization for selected applied incidents
 
 The left rail includes **Analyze** tools and narrative **Search**; the right

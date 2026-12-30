@@ -143,18 +143,21 @@ set, excluding the origin but including other incidents at the same location.
 It requires at most 10,000 applied records; narrow filters if necessary. The
 total counts all matches and the table shows the nearest 200, with ties ordered
 by working-set ID. Select a result to open its details. Changing the working set
-clears the origin; changing either search limit clears the results. Optionally
-select **Show results on map** to mark the origin with a blue square and the
+clears the origin; changing a search limit or time direction clears the results.
+Optionally select **Show results on map** to mark the origin with a blue square and the
 displayed matches with orange rings. At most 200 matches are marked, even when
 the total is larger. The markers do not change the selection, are not saved,
 and are removed when the results are cleared; use **Hide results on map** to
-remove them sooner. Zoom to the search area if necessary. Optionally
-limit the absolute time difference in hours in either direction, measured from
-UTC instants. The origin must then have a valid timestamp; spatial matches with
-missing or invalid timestamps are excluded and counted. With the time limit
-blank, timestamps are not required. Capturing a new
-origin is explicit, so opening a result does not change it. Proximity does not
-establish a relationship or causation.
+remove them sooner. Zoom to the search area if necessary. Optionally limit the
+absolute time difference in hours and choose either direction, at or before,
+or at or after the origin, measured from UTC instants. Both directional choices
+include equal timestamps; a blank time limit imposes no maximum. A direction
+other than either, or a time limit, requires a valid origin timestamp; spatial
+matches with missing or invalid timestamps are excluded and counted. With
+either direction and a blank time limit, timestamps are not required. Distances
+and time differences are rounded for display; filters use unrounded values.
+Capturing a new origin is explicit, so opening a result does not change it.
+Proximity does not establish a relationship or causation.
 
 ## Search synthetic narratives
 

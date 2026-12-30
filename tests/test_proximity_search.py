@@ -47,6 +47,8 @@ class ProximitySearchTests(unittest.TestCase):
             <button id="origin">Use selection</button><button id="run">Search</button>
             <button id="map">Show results on map</button>
             <input id="distance" value="10"><input id="time" value="">
+            <select id="direction"><option value="either">Either</option><option value="before">Before</option>
+              <option value="after">After</option></select>
             <p id="origin-status"></p><p id="status"></p><div id="results"></div>`;
           const {initializeProximitySearch} = await import('/proximity-search.js');
           window.snapshot = {status: 'ready', revision: 1, records: [
@@ -83,6 +85,7 @@ class ProximitySearchTests(unittest.TestCase):
             originButton: document.querySelector('#origin'), runButton: document.querySelector('#run'),
             mapButton: document.querySelector('#map'),
             distanceInput: document.querySelector('#distance'), timeInput: document.querySelector('#time'),
+            directionInput: document.querySelector('#direction'),
             originStatus: document.querySelector('#origin-status'),
             status: document.querySelector('#status'), results: document.querySelector('#results')
           });
@@ -158,6 +161,60 @@ class ProximitySearchTests(unittest.TestCase):
         self.assertIn("origin needs a valid timestamp", self.page.locator("#status").inner_text())
         self.assertEqual(self.page.locator("#results tbody tr").count(), 0)
 
+    def test_time_direction_and_inclusive_boundaries_with_or_without_a_limit(self):
+        self.install_workflow()
+        self.page.evaluate("""() => {
+          window.snapshot.records.push(
+            {OBJECTID: 5, incident_id: 'Earlier', longitude: 1, latitude: 0, incident_date: '2023-12-31T23:00:00.000Z'},
+            {OBJECTID: 6, incident_id: 'Same time', longitude: 2, latitude: 0, incident_date: '2024-01-01T00:00:00.000Z'},
+            {OBJECTID: 7, incident_id: 'Later boundary', longitude: 3, latitude: 0, incident_date: '2024-01-01T01:00:00.000Z'});
+        }""")
+        self.page.locator("#origin").click()
+        self.page.locator("#direction").select_option("before")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        text = self.page.locator("#results").inner_text()
+        self.assertIn("2 other incidents", text)
+        self.assertIn("At or before the origin", text)
+        self.assertIn("No maximum UTC time difference", text)
+        self.assertIn("1 spatial match was excluded for missing or invalid timestamps", text)
+        self.assertEqual(self.page.locator("#results tbody tr td:first-of-type").all_inner_texts(), ["5", "6"])
+        self.page.locator("#map").click()
+        self.page.locator("#direction").select_option("after")
+        self.assertIsNone(self.page.evaluate("window.mapped"))
+        self.assertTrue(self.page.locator("#map").is_disabled())
+        self.page.locator("#time").fill("1")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        self.assertIn("At or after the origin", self.page.locator("#results").inner_text())
+        self.assertEqual(self.page.locator("#results tbody tr td:first-of-type").all_inner_texts(), ["6", "7"])
+        self.page.locator("#time").fill("0")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        self.assertEqual(self.page.locator("#results tbody tr td:first-of-type").all_inner_texts(), ["6"])
+        self.page.locator("#time").fill("")
+        self.page.evaluate("window.snapshot.records[0].incident_date = null")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('failed')")
+        self.assertIn("origin needs a valid timestamp", self.page.locator("#status").inner_text())
+
+    def test_tiny_nonzero_values_are_not_displayed_as_zero(self):
+        self.install_workflow()
+        self.page.evaluate("""() => {
+          window.snapshot.records = [window.snapshot.records[0],
+            {OBJECTID: 8, incident_id: 'Near', longitude: 0.001, latitude: 0,
+             incident_date: '2023-12-31T23:59:59.999Z'}];
+        }""")
+        self.page.locator("#origin").click()
+        self.page.locator("#direction").select_option("before")
+        self.page.locator("#time").fill("0.0000003")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+        self.assertEqual(self.page.locator("#results tbody tr td").all_inner_texts(),
+                         ["8", "<0.01", "<0.01"])
+        self.assertIn("filters use unrounded values", self.page.locator("#results").inner_text())
+        self.assertIn("at most 3e-7 hours", self.page.locator("#results").inner_text())
+
     def test_counts_all_matches_and_limits_display(self):
         self.install_workflow()
         self.page.evaluate("""() => {
@@ -222,18 +279,21 @@ class ProximitySearchTests(unittest.TestCase):
           ];
           const errors = [];
           for (const [records, origin, distance] of cases) {
-            try { await findNearbyRecords(records, origin, distance, null, badOperator, () => true); }
+            try { await findNearbyRecords(records, origin, distance, null, 'either', badOperator, () => true); }
             catch (error) { errors.push(error.message); }
           }
           for (const time of [-1, 90000001, NaN]) {
-            try { await findNearbyRecords([valid], 1, 5, time, badOperator, () => true); }
+            try { await findNearbyRecords([valid], 1, 5, time, 'either', badOperator, () => true); }
             catch (error) { errors.push(error.message); }
           }
+          try { await findNearbyRecords([valid], 1, 5, null, 'invalid', badOperator, () => true); }
+          catch (error) { errors.push(error.message); }
           return errors;
         }""")
-        self.assertEqual(len(result), 10)
+        self.assertEqual(len(result), 11)
         self.assertIn("no results were used", result[6])
-        self.assertTrue(all("time difference" in error for error in result[7:]))
+        self.assertTrue(all("time difference" in error for error in result[7:10]))
+        self.assertIn("time direction", result[10])
 
     def test_actual_arcgis_geodesic_distance_at_equator(self):
         self.page.goto(f"http://127.0.0.1:{self.server.server_port}/index.html")
@@ -248,8 +308,8 @@ class ProximitySearchTests(unittest.TestCase):
             {OBJECTID: 3, longitude: 0, latitude: 0}
           ];
           const load = async () => ({Point, geodeticDistanceOperator});
-          const included = await findNearbyRecords(records, 1, 111320, null, load, () => true);
-          const excluded = await findNearbyRecords(records, 1, 111319, null, load, () => true);
+          const included = await findNearbyRecords(records, 1, 111320, null, 'either', load, () => true);
+          const excluded = await findNearbyRecords(records, 1, 111319, null, 'either', load, () => true);
           return {included: included.matches.map(m => ({id: m.record.OBJECTID, distance: m.distance})),
             excluded: excluded.matches.map(m => m.record.OBJECTID)};
         }""")

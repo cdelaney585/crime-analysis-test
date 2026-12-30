@@ -25,7 +25,13 @@ function timestampMilliseconds(value) {
   return Number.isNaN(date.getTime()) || date.toISOString() !== value ? null : date.getTime();
 }
 
-export async function findNearbyRecords(records, originId, radius, maxTimeHours, loadGeodetic, isCurrent) {
+function formatDistanceOrHours(value) {
+  const options = { maximumFractionDigits: 2 };
+  return value > 0 && value < 0.005 ? `<${(0.01).toLocaleString(undefined, options)}` :
+    value.toLocaleString(undefined, options);
+}
+
+export async function findNearbyRecords(records, originId, radius, maxTimeHours, direction, loadGeodetic, isCurrent) {
   if (!Array.isArray(records) || records.length > MAX_RECORDS) {
     throw new Error("Narrow the applied working set to at most 10,000 records; no records are sampled or dropped.");
   }
@@ -35,6 +41,9 @@ export async function findNearbyRecords(records, originId, radius, maxTimeHours,
   if (maxTimeHours !== null && (!Number.isFinite(maxTimeHours) || maxTimeHours < 0 ||
       maxTimeHours > MAX_TIME_HOURS)) {
     throw new Error("Enter a time difference from 0 to 90,000,000 hours, or leave it blank.");
+  }
+  if (!["either", "before", "after"].includes(direction)) {
+    throw new Error("Choose a supported time direction.");
   }
   const ids = new Set();
   for (const record of records) {
@@ -47,9 +56,10 @@ export async function findNearbyRecords(records, originId, radius, maxTimeHours,
   }
   const origin = records.find((record) => record.OBJECTID === originId);
   if (!origin) throw new Error("The selected origin is not in the applied working set.");
-  const originTime = maxTimeHours === null ? null : timestampMilliseconds(origin.incident_date);
-  if (maxTimeHours !== null && originTime === null) {
-    throw new Error("The origin needs a valid timestamp when a time difference is specified.");
+  const timeFiltered = maxTimeHours !== null || direction !== "either";
+  const originTime = timeFiltered ? timestampMilliseconds(origin.incident_date) : null;
+  if (timeFiltered && originTime === null) {
+    throw new Error("The origin needs a valid timestamp when a time filter is specified.");
   }
   const { Point, geodeticDistanceOperator } = await loadGeodetic();
   if (!isCurrent()) return null;
@@ -77,14 +87,17 @@ export async function findNearbyRecords(records, originId, radius, maxTimeHours,
     }
     if (distance > radius) continue;
     let timeDifferenceHours = null;
-    if (maxTimeHours !== null) {
+    if (timeFiltered) {
       const time = timestampMilliseconds(record.incident_date);
       if (time === null) {
         excludedTimestamps++;
         continue;
       }
-      const difference = Math.abs(time - originTime);
-      if (difference > maxTimeHours * 3600000) continue;
+      const signedDifference = time - originTime;
+      if ((direction === "before" && signedDifference > 0) ||
+          (direction === "after" && signedDifference < 0)) continue;
+      const difference = Math.abs(signedDifference);
+      if (maxTimeHours !== null && difference > maxTimeHours * 3600000) continue;
       timeDifferenceHours = difference / 3600000;
     }
     matches.push({ record, distance, timeDifferenceHours });
@@ -93,14 +106,18 @@ export async function findNearbyRecords(records, originId, radius, maxTimeHours,
   return { origin, matches, excludedTimestamps };
 }
 
-function renderResults(container, result, radius, maxTimeHours, revision, isCurrent, selectIncident, status) {
+function renderResults(container, result, radius, maxTimeHours, direction, revision, isCurrent, selectIncident, status) {
   const summary = document.createElement("p");
   summary.className = "help-text";
-  summary.textContent = `${result.matches.length.toLocaleString()} other incidents within ${radius.toLocaleString()} meters ` +
+  const timeFiltered = maxTimeHours !== null || direction !== "either";
+  const directionText = direction === "before" ? "At or before the origin; " :
+    direction === "after" ? "At or after the origin; " : "";
+  summary.textContent = `${result.matches.length.toLocaleString()} other ${result.matches.length === 1 ? "incident" : "incidents"} within ${radius} meters ` +
     `of working-set ID ${result.origin.OBJECTID}. Showing the nearest ${Math.min(result.matches.length, MAX_RESULTS)}. ` +
-    "Distances are geodesic; the origin is excluded. " +
-    (maxTimeHours === null ? "No time-difference filter was applied. " :
-      `Absolute UTC time difference is at most ${maxTimeHours.toLocaleString()} hours; ` +
+    "Distances are geodesic; the origin is excluded. Values are rounded for display; filters use unrounded values. " +
+    (!timeFiltered ? "No time filter was applied. " :
+      directionText + (maxTimeHours === null ? "No maximum UTC time difference; " :
+        `Absolute UTC time difference is at most ${maxTimeHours} hours; `) +
       `${result.excludedTimestamps.toLocaleString()} spatial ${result.excludedTimestamps === 1 ? "match was" : "matches were"} ` +
       "excluded for missing or invalid timestamps. ") +
     "Proximity does not establish a relationship or causation.";
@@ -111,7 +128,7 @@ function renderResults(container, result, radius, maxTimeHours, revision, isCurr
   table.append(caption);
   const header = table.createTHead().insertRow();
   const labels = ["Incident ID", "Working-set ID", "Distance (meters)"];
-  if (maxTimeHours !== null) labels.push("Absolute time difference (hours)");
+  if (timeFiltered) labels.push("Absolute time difference (hours)");
   for (const label of labels) {
     const th = document.createElement("th");
     th.scope = "col";
@@ -139,9 +156,9 @@ function renderResults(container, result, radius, maxTimeHours, revision, isCurr
     heading.append(button);
     row.append(heading);
     row.insertCell().textContent = String(record.OBJECTID);
-    row.insertCell().textContent = distance.toLocaleString(undefined, { maximumFractionDigits: 2 });
-    if (maxTimeHours !== null) {
-      row.insertCell().textContent = timeDifferenceHours.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    row.insertCell().textContent = formatDistanceOrHours(distance);
+    if (timeFiltered) {
+      row.insertCell().textContent = formatDistanceOrHours(timeDifferenceHours);
     }
   }
   container.replaceChildren(summary, table);
@@ -149,7 +166,7 @@ function renderResults(container, result, radius, maxTimeHours, revision, isCurr
 
 export function initializeProximitySearch({
   getSnapshot, isSnapshotCurrent, getSelectedIds, selectIncident, loadGeodetic,
-  setMapResults, originButton, runButton, mapButton, distanceInput, timeInput, originStatus, status, results
+  setMapResults, originButton, runButton, mapButton, distanceInput, timeInput, directionInput, originStatus, status, results
 }) {
   let origin = null;
   let generation = 0;
@@ -177,8 +194,8 @@ export function initializeProximitySearch({
     updateControls();
   };
   document.addEventListener("working-set-changed", invalidateWorkingSet);
-  for (const input of [distanceInput, timeInput]) {
-    for (const event of ["input", "change", "calciteInputInput", "calciteInputChange"]) {
+  for (const input of [distanceInput, timeInput, directionInput]) {
+    for (const event of ["input", "change", "calciteInputInput", "calciteInputChange", "calciteSelectChange"]) {
       input.addEventListener(event, () => {
         clearResults();
         status.textContent = "Search options changed; run the search again.";
@@ -251,19 +268,21 @@ export function initializeProximitySearch({
       return;
     }
     const maxTimeHours = timeText ? Number(timeText) : null;
+    const direction = directionInput.value;
     const run = {
       revision: snapshot.revision, generation,
-      distanceText: distanceInput.value, timeText: timeInput.value
+      distanceText: distanceInput.value, timeText: timeInput.value, direction
     };
     const isCurrent = () => isSnapshotCurrent(run.revision) &&
-      generation === run.generation && distanceInput.value === run.distanceText && timeInput.value === run.timeText;
+      generation === run.generation && distanceInput.value === run.distanceText &&
+      timeInput.value === run.timeText && directionInput.value === run.direction;
     activeRun = run;
     updateControls();
     status.textContent = "Calculating geodesic distances locally...";
     try {
-      const result = await findNearbyRecords(snapshot.records, origin.id, radius, maxTimeHours, loadGeodetic, isCurrent);
+      const result = await findNearbyRecords(snapshot.records, origin.id, radius, maxTimeHours, direction, loadGeodetic, isCurrent);
       if (!isCurrent() || !result) return;
-      renderResults(results, result, radius, maxTimeHours, run.revision, isCurrent, selectIncident, status);
+      renderResults(results, result, radius, maxTimeHours, direction, run.revision, isCurrent, selectIncident, status);
       completed = { result, isCurrent };
       status.textContent = "Proximity search completed for the applied working set.";
     } catch (error) {

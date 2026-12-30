@@ -1617,6 +1617,7 @@ async function initializeApp() {
     mapButton: $("proximity-map"),
     distanceInput: $("proximity-distance"),
     timeInput: $("proximity-time"),
+    directionInput: $("proximity-direction"),
     originStatus: $("proximity-origin-status"),
     status: $("proximity-status"),
     results: $("proximity-results")

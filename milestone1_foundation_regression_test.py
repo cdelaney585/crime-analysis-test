@@ -480,6 +480,20 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("2 other incidents", text)
         self.assertIn("1 spatial match was excluded for missing or invalid timestamps", text)
         self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 2)
+        self.page.evaluate("""() => {
+          document.getElementById('proximity-time').value = '';
+          const direction = document.getElementById('proximity-direction');
+          direction.value = 'before';
+          direction.dispatchEvent(new CustomEvent('calciteSelectChange', {bubbles: true}));
+        }""")
+        self.page.locator("#proximity-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('proximity-status').textContent.includes('completed')")
+        text = self.page.locator("#proximity-results").inner_text()
+        self.assertIn("1 other incident", text)
+        self.assertIn("At or before the origin", text)
+        self.assertIn("1 spatial match was excluded for missing or invalid timestamps", text)
+        self.assertEqual(self.page.locator("#proximity-results tbody tr").count(), 1)
 
     def test_convex_hull_uses_selected_portal_incidents_and_clears_on_selection_change(self):
         self.install_service_with_client_layer()
