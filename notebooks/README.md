@@ -22,7 +22,7 @@ not yet integrated into the app.
 | `before_after_counts.ipynb` | Synthetic records, group field, equal-duration UTC periods, declared observation coverage | `result_json` (String) |
 | `response_time_summary.ipynb` | Synthetic call-received, first-dispatch, and first-arrival timestamps | `result_json` (String) |
 | `cad_workload.ipynb` | Synthetic unit assignments, exact group labels, assigned and cleared timestamps | `result_json` (String) |
-| `weighted_displacement.ipynb` | Synthetic before/after counts in intervention, buffer, and comparison areas; equal exposures | Descriptive difference and per-exposure rate |
+| `weighted_displacement.ipynb` | Synthetic before/after counts in intervention, buffer, and comparison areas; equal exposures | Descriptive difference and per-exposure difference |
 
 Each notebook describes its input schema, output, and assumptions; the
 web-tool notebooks also describe publication steps. Configure the matching
@@ -72,6 +72,11 @@ these totals do not establish staffing, availability, or coverage.
 The weighted-displacement difference prototype uses a cited single-comparison
 variant, assumes that the comparison's absolute change is appropriate for both
 other areas, and does not compute significance or prove causation.
+The experimental browser calculation in `../local-weighted-displacement.js`
+reconciles with that prototype on synthetic counts; it is not integrated into
+the app or deployed by the allowlisted Pages workflow. It does not derive area
+membership or counts from the applied working set, establish source coverage, or
+verify that areas are disjoint. No vendor equivalence is asserted.
 
 Each notebook embeds its corresponding Python implementation so it does not
 depend on the author's workspace. After changing an implementation, update its
@@ -92,6 +97,9 @@ python -m unittest discover -s tests -p test_response_time_summary.py -v
 python -m unittest discover -s tests -p test_cad_workload.py -v
 python -m unittest discover -s tests -p test_weighted_displacement.py -v
 ```
+
+From the repository root, test the experimental browser calculation with
+`python -m unittest discover -s tests -p test_local_weighted_displacement.py -v`.
 
 These local tests do not establish that a web tool is published, that its
 parameters are configured correctly, or that its execution and outputs have the
