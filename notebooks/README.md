@@ -83,6 +83,16 @@ the app or deployed by the allowlisted Pages workflow. It does not derive area
 membership or counts from the applied working set, establish source coverage, or
 verify that areas are disjoint. No vendor equivalence is asserted.
 
+The standalone browser calculation `../local-synthetic-grid.js` accepts
+synthetic point JSON with numeric `x_m` and `y_m` fields and requires
+`{synthetic: true}`. Optional numeric `cellSizeM`, `originXM`, and `originYM`
+default to 1,000, 0, and 0. It reproduces the fixed-origin projected-meter grid
+using exact decimal cell membership for the JSON tokens and decimal forms of
+the JavaScript-number options; numeric outputs are rounded. The declaration,
+projection, and units are not verified.
+It is not integrated into the app or deployed by the allowlisted Pages workflow,
+and does not establish hot spots, rates, geographic coverage, or vendor equivalence.
+
 The standalone `series_candidates.py` module is an unpublished synthetic-only
 prototype, not a Notebook web tool or app feature. Callers must explicitly
 declare `synthetic_data=True`; that declaration and the projected-meter
@@ -120,6 +130,8 @@ python -m unittest discover -s tests -p test_series_candidates.py -v
 
 From the repository root, test the experimental browser calculation with
 `python -m unittest discover -s tests -p test_local_weighted_displacement.py -v`.
+Test the standalone browser grid with
+`python -m unittest discover -s tests -p test_local_synthetic_grid.py -v`.
 
 These local tests do not establish that a web tool is published, that its
 parameters are configured correctly, or that its execution and outputs have the
