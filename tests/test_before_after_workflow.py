@@ -63,6 +63,10 @@ class BeforeAfterWorkflowTests(unittest.TestCase):
         self.page.close()
 
     def test_boundaries_gap_offsets_and_quality_are_reported(self):
+        self.page.evaluate("""() => {
+          window.snapshot.filters.startTime = '22:00';
+          window.snapshot.filters.endTime = '02:00';
+        }""")
         self.page.locator("#run").click()
         counts = self.page.evaluate("window.workflow.getReport().counts")
         self.assertEqual(counts, {"total": 10, "before": 2, "after": 2, "outside": 3,
@@ -70,7 +74,8 @@ class BeforeAfterWorkflowTests(unittest.TestCase):
                                   "difference": 0, "percentChange": 0})
         text = self.page.locator("#results").inner_text()
         for expected in ("event_date", "browser-local", "coverage and completeness are not verified",
-                         "normalization can turn invalid dates into blanks", "not rates"):
+                         "normalization can turn invalid dates into blanks", "not rates",
+                         "22:00 to 02:00 (start inclusive, end exclusive; crosses midnight)"):
             self.assertIn(expected, text)
 
     def test_zero_baseline_empty_and_adjacent_periods(self):

@@ -53,7 +53,15 @@
               <calcite-option value="sunday" label="Sunday"></calcite-option>
             </calcite-select>
           </calcite-label>
-          <p class="help-text">Dates and weekdays use browser-local time, including daylight-saving changes. A date or weekday filter excludes missing or invalid timestamps.</p>
+          <calcite-label>
+            Start time (local, inclusive)
+            <calcite-input id="start-time" placeholder="HH:MM"></calcite-input>
+          </calcite-label>
+          <calcite-label>
+            End time (local, exclusive)
+            <calcite-input id="end-time" placeholder="HH:MM"></calcite-input>
+          </calcite-label>
+          <p class="help-text">Dates, weekdays, and times use browser-local time, including daylight-saving changes. Enter both times in 24-hour HH:MM format, or leave both blank for all hours. An end earlier than the start crosses midnight. Weekdays apply to each incident's local calendar day. Active date, weekday, or time filters exclude missing or invalid timestamps.</p>
           <calcite-label>
             Crime type
             <calcite-select id="crime-filter">
@@ -130,7 +138,7 @@
           <section class="analysis-group" aria-labelledby="analysis-time-heading">
             <h2 id="analysis-time-heading">Time patterns and comparisons</h2>
             <calcite-block heading="Before/after incident counts (local descriptive)" collapsible>
-              <p class="help-text">Compare counts in the complete applied working set, not incident rates or a measure of impact. Enter four UTC timestamps in the format YYYY-MM-DDTHH:MM:SSZ. Periods must have equal duration, with before ending no later than after starts. Starts are inclusive; ends are exclusive. Applied date or weekday filters may exclude incidents, including those with missing dates. Source coverage and completeness are not verified.</p>
+              <p class="help-text">Compare counts in the complete applied working set, not incident rates or a measure of impact. Enter four UTC timestamps in the format YYYY-MM-DDTHH:MM:SSZ. Periods must have equal duration, with before ending no later than after starts. Starts are inclusive; ends are exclusive. Applied date, weekday, or time filters may exclude incidents, including those with missing dates. Source coverage and completeness are not verified.</p>
               <calcite-label>Before start (UTC, inclusive)<calcite-input id="before-after-before-start" placeholder="2024-01-01T00:00:00Z"></calcite-input></calcite-label>
               <calcite-label>Before end (UTC, exclusive)<calcite-input id="before-after-before-end" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
               <calcite-label>After start (UTC, inclusive)<calcite-input id="before-after-after-start" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>

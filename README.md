@@ -7,7 +7,7 @@ or emergency-response system.
 ## Features
 
 - Left and right rails with collapsible workflow and contextual panes
-- 14-day default incident filter with crime, text, custom date, and optional weekday filters
+- 14-day default incident filter with crime, text, custom date, weekday, and time-of-day filters
 - Point, heat map, and cluster views with incident counts
 - Selected-feature details, basemap gallery, layer list, and temporary sketch tools
 - Incident and cluster details and chart summaries
@@ -120,9 +120,10 @@ object-ID queries, and complete transfer within service limits. The app maps fie
 automatically, labels ambiguous matches, and lets analysts correct mappings.
 Required missing mappings disable affected workflows. Date boundaries include the
 entire start/end calendar days in browser-local time. Weekdays also use browser-local
-time, including daylight-saving changes; All days is the default. Missing/invalid
-timestamps are excluded and counted when a date boundary or weekday is active;
-with open date boundaries and All days they remain in the working set. Missing/invalid point geometry rejects
+time, including daylight-saving changes; All days is the default. An optional
+start-inclusive, end-exclusive local time range can cross midnight. Missing/invalid
+timestamps are excluded and counted when a date boundary, weekday, or time range is active;
+with open date and time boundaries and All days they remain in the working set. Missing/invalid point geometry rejects
 the load explicitly instead of producing partial analysis.
 
 The app compares object-ID lists and counts before and after retrieval, and

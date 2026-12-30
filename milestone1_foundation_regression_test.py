@@ -235,6 +235,69 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(result["status"], "ready")
         self.assertEqual([r["OBJECTID"] for r in result["records"]], [2, 3])
 
+    def test_local_overnight_time_filter_follows_working_set_and_report(self):
+        self.install_service_with_client_layer()
+        result = self.page.evaluate("""async () => {
+          const dates = ['2024-01-16T03:59:59Z', '2024-01-16T04:00:00Z',
+            '2024-01-16T07:59:59Z', '2024-01-16T08:00:00Z', null];
+          fixture.forEach((f, index) => {
+            f.attributes.incident_date = dates[index] === null ? null : Date.parse(dates[index]);
+          });
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          await testFoundation.loadPortalItem();
+          const all = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('start-time').value = '22:00';
+          document.getElementById('end-time').value = '02:00';
+          document.getElementById('apply-filter').click();
+          const overnight = crimeAnalysisDataFoundation.getSnapshot();
+          const count = document.getElementById('incident-count').textContent;
+          const layerCount = testFoundation.activeLayer().source.length;
+          const chartTotal = [...document.querySelectorAll('#time-chart .bar-row strong')]
+            .reduce((sum, item) => sum + Number(item.textContent), 0);
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('end-time').value = '03:00';
+          document.getElementById('export-pdf').click();
+          const report = html;
+          const beforeApply = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('end-time').value = '02:00';
+          document.getElementById('weekday-filter').value = 'monday';
+          document.getElementById('apply-filter').click();
+          const monday = crimeAnalysisDataFoundation.getSnapshot();
+          ['before-after-before-start', 'before-after-before-end',
+           'before-after-after-start', 'before-after-after-end'].forEach((id, index) => {
+            document.getElementById(id).value = ['2024-01-15T00:00:00Z', '2024-01-16T00:00:00Z',
+              '2024-01-16T00:00:00Z', '2024-01-17T00:00:00Z'][index];
+          });
+          document.getElementById('before-after-run').click();
+          const beforeAfter = document.getElementById('before-after-results').textContent;
+          document.getElementById('end-time').value = '22:00';
+          document.getElementById('apply-filter').click();
+          const invalid = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('reset-filter').click();
+          const reset = crimeAnalysisDataFoundation.getSnapshot();
+          return {all, overnight, count, layerCount, chartTotal, report, beforeApply,
+            monday, beforeAfter, invalid, reset};
+        }""")
+        self.assertEqual(len(result["all"]["records"]), 5)
+        self.assertEqual(result["all"]["excludedMissingDate"], 0)
+        self.assertEqual([r["OBJECTID"] for r in result["overnight"]["records"]], [2, 3])
+        self.assertEqual(result["overnight"]["excludedMissingDate"], 1)
+        self.assertEqual((result["count"], result["layerCount"], result["chartTotal"]), ("2", 2, 2))
+        self.assertEqual(result["beforeApply"], result["overnight"])
+        self.assertIn("<strong>Time of day:</strong> 22:00 to 02:00 (start inclusive, end exclusive; crosses midnight)",
+                      result["report"])
+        self.assertIn("each incident's local calendar day", result["report"])
+        self.assertEqual([r["OBJECTID"] for r in result["monday"]["records"]], [2])
+        self.assertEqual(result["monday"]["excludedMissingDate"], 1)
+        self.assertIn("22:00 to 02:00 (start inclusive, end exclusive; crosses midnight)", result["beforeAfter"])
+        self.assertIn("each incident's local calendar day, including after midnight", result["beforeAfter"])
+        self.assertEqual(result["invalid"]["status"], "error")
+        self.assertEqual(result["reset"]["filters"]["startTime"], "")
+        self.assertEqual(result["reset"]["filters"]["endTime"], "")
+        self.assertEqual(result["reset"]["filters"]["weekday"], "all")
+
     def test_local_daily_trend_follows_applied_portal_set_and_report(self):
         self.install_service_with_client_layer()
         result = self.page.evaluate("""async () => {
