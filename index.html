@@ -150,14 +150,14 @@
         <calcite-panel id="narrative-pane" heading="Search synthetic narratives" description="Find literal phrases in M.O. text" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close narrative search"></calcite-action>
           <calcite-block heading="Synthetic narrative search" expanded>
-            <p class="help-text">Searches only the built-in synthetic M.O. field using literal, case-insensitive ASCII phrases. Exclusion removes the entire record. This does not infer intent or guilt.</p>
+            <p class="help-text">Searches only the built-in synthetic M.O. field using literal, case-insensitive ASCII phrases. Enter up to 20 unique phrases per list, each at most 100 characters. Exclusion removes the entire record. This does not infer intent or guilt.</p>
             <calcite-label>
-              Include phrase
-              <calcite-input id="narrative-include" placeholder="Required phrase" max-length="100"></calcite-input>
+              Include phrases (one per line; any match)
+              <calcite-text-area id="narrative-include" placeholder="Required phrases, one per line" rows="3" max-length="2100" limit-text></calcite-text-area>
             </calcite-label>
             <calcite-label>
-              Exclude phrase (optional)
-              <calcite-input id="narrative-exclude" placeholder="Exclude records containing" max-length="100"></calcite-input>
+              Exclude phrases (optional, one per line)
+              <calcite-text-area id="narrative-exclude" placeholder="Exclude records containing any phrase" rows="3" max-length="2100" limit-text></calcite-text-area>
             </calcite-label>
             <calcite-label layout="inline">
               <calcite-checkbox id="narrative-whole-word"></calcite-checkbox>

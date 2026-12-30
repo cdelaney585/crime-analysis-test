@@ -3,6 +3,7 @@ const MAX_RECORDS = 5_000;
 const MAX_TEXT_CHARS = 50_000;
 const MAX_TOTAL_TEXT_CHARS = 400_000;
 const MAX_MATCHES = 10_000;
+const MAX_TERMS = 20;
 const CONTEXT_CHARS = 40;
 // Python str.strip() recognizes these ASCII characters, including 0x1c–0x1f.
 const ASCII_STRIP = /^[\x09-\x0d\x1c-\x20]+|[\x09-\x0d\x1c-\x20]+$/g;
@@ -18,17 +19,32 @@ function strip(value) {
   return value.replace(ASCII_STRIP, "");
 }
 
+function phrases(value, name, required) {
+  const values = Array.isArray(value) ? value : value == null ? [] : [value];
+  if (values.length > MAX_TERMS) throw new Error(`${name} must contain at most 20 phrases.`);
+  const seen = new Set();
+  const result = [];
+  for (const term of values) {
+    ascii(term, name);
+    const trimmed = strip(term);
+    if (!trimmed || trimmed.length > 100) {
+      throw new Error(`${name} phrases must contain 1 to 100 characters after trimming.`);
+    }
+    const folded = trimmed.toLowerCase();
+    if (seen.has(folded)) throw new Error(`${name} phrases must be unique ignoring case.`);
+    seen.add(folded);
+    result.push(trimmed);
+  }
+  if (required && !result.length) throw new Error(`${name} must contain at least one phrase.`);
+  return result;
+}
+
 function prepare(records, include, exclude, wholeWord) {
   if (!Array.isArray(records) || records.length > MAX_RECORDS) {
     throw new Error("Synthetic records must be an array of at most 5000 records.");
   }
-  ascii(include, "Include phrase");
-  include = strip(include);
-  if (!include || include.length > 100) throw new Error("Include phrase must contain 1 to 100 characters after trimming.");
-  if (exclude == null) exclude = "";
-  ascii(exclude, "Exclude phrase");
-  exclude = strip(exclude);
-  if (exclude.length > 100) throw new Error("Exclude phrase must contain at most 100 characters after trimming.");
+  const includes = phrases(include, "Include", true);
+  const excludes = phrases(typeof exclude === "string" && !strip(exclude) ? [] : exclude, "Exclude", false);
   if (typeof wholeWord !== "boolean") throw new Error("wholeWord must be a Boolean.");
 
   const ids = new Set();
@@ -55,15 +71,15 @@ function prepare(records, include, exclude, wholeWord) {
   }
   const recordsJson = JSON.stringify(projection);
   if (recordsJson.length > MAX_JSON_CHARS) throw new Error("Projected records JSON exceeds 5000000 characters.");
-  return { projection, include, exclude, wholeWord, recordsJson };
+  return { projection, includes, excludes, wholeWord, recordsJson };
 }
 
 export function narrativeSearchParameters(records, include, exclude, wholeWord) {
   const input = prepare(records, include, exclude, wholeWord);
   return {
     records_json: input.recordsJson,
-    include_terms_json: JSON.stringify([input.include]),
-    exclude_terms_json: JSON.stringify(input.exclude ? [input.exclude] : []),
+    include_terms_json: JSON.stringify(input.includes),
+    exclude_terms_json: JSON.stringify(input.excludes),
     whole_word: input.wholeWord,
     context_chars: CONTEXT_CHARS
   };
@@ -101,23 +117,29 @@ function expectedResult(input) {
     }
     valid++;
     // Exclusion needs only one occurrence and does not have the output limit.
-    if (input.exclude && hasOccurrence(narrative, input.exclude, input.wholeWord)) {
+    if (input.excludes.some(term => hasOccurrence(narrative, term, input.wholeWord))) {
       excluded++;
       continue;
     }
-    const starts = occurrences(narrative, input.include, input.wholeWord);
-    if (starts.length) matched++;
-    for (const start of starts) {
-      if (matches.length >= MAX_MATCHES) throw new Error("Search exceeds the 10000-match output limit.");
-      const end = start + input.include.length;
-      const contextStart = Math.max(0, start - CONTEXT_CHARS);
-      const contextEnd = Math.min(narrative.length, end + CONTEXT_CHARS);
-      matches.push({
-        record_id: id, term: input.include, start, end,
-        context_start: contextStart, context_end: contextEnd,
-        context: narrative.slice(contextStart, contextEnd)
-      });
-    }
+    const recordMatches = [];
+    input.includes.forEach((term, termIndex) => {
+      for (const start of occurrences(narrative, term, input.wholeWord)) {
+        if (matches.length + recordMatches.length >= MAX_MATCHES) {
+          throw new Error("Search exceeds the 10000-match output limit.");
+        }
+        const end = start + term.length;
+        const contextStart = Math.max(0, start - CONTEXT_CHARS);
+        const contextEnd = Math.min(narrative.length, end + CONTEXT_CHARS);
+        recordMatches.push({ termIndex, match: {
+          record_id: id, term, start, end,
+          context_start: contextStart, context_end: contextEnd,
+          context: narrative.slice(contextStart, contextEnd)
+        } });
+      }
+    });
+    if (recordMatches.length) matched++;
+    recordMatches.sort((a, b) => a.match.start - b.match.start || a.termIndex - b.termIndex);
+    matches.push(...recordMatches.map(({ match }) => match));
   }
   return {
     total_records: input.projection.length, valid_count: valid,

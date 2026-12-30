@@ -106,6 +106,58 @@ class NarrativeSearchClientTests(unittest.TestCase):
         )
         self.assertEqual((result["excluded_count"], result["match_count"]), (1, 1))
 
+    def test_multiple_phrases_overlap_order_and_exclusions(self):
+        records = [
+            {"incident_id": "a", "mo": "Banana BAN"},
+            {"incident_id": "b", "mo": "banana but FALSE report"},
+            {"incident_id": "c", "mo": "banana omitted"},
+            {"incident_id": "d", "mo": None},
+        ]
+        params, result = self.roundtrip(records, [" banana ", "ban", "ana"], ["false", "omit"])
+        self.assertEqual(json.loads(params["include_terms_json"]), ["banana", "ban", "ana"])
+        self.assertEqual(json.loads(params["exclude_terms_json"]), ["false", "omit"])
+        self.assertEqual(
+            [(m["term"], m["start"]) for m in result["matches"]],
+            [("banana", 0), ("ban", 0), ("ana", 1), ("ana", 3), ("ban", 7)],
+        )
+        self.assertEqual((result["matched_record_count"], result["excluded_count"], result["missing_count"]),
+                         (1, 2, 1))
+        _, whole = self.roundtrip(records, ["banana", "ban"], ["false", "omit"], True)
+        self.assertEqual([(m["term"], m["start"]) for m in whole["matches"]],
+                         [("banana", 0), ("ban", 7), ("banana", 0)])
+        self.assertEqual(whole["excluded_count"], 1)
+        forged = dict(result)
+        forged["matches"] = result["matches"].copy()
+        forged["matches"][0], forged["matches"][1] = forged["matches"][1], forged["matches"][0]
+        self.assertTrue(self.evaluate(
+            """try {api.parseNarrativeSearchResult(JSON.stringify(argument.raw), argument.records,
+                    ['banana', 'ban', 'ana'], ['false', 'omit'], false); return false;}
+               catch {return true;}""", {"raw": forged, "records": records}
+        ))
+
+    def test_multi_phrase_validation(self):
+        outcomes = self.evaluate(
+            """const records = [{incident_id:'a', mo:'abc'}];
+            const invalid = [
+              [[], []], [['a', 'A'], []], [['a', ' '], []], [['é'], []],
+              [Array.from({length:21},(_,i)=>'term'+i), []],
+              [['a'], ['x', ' X ']], [['a'], Array.from({length:21},(_,i)=>'term'+i)],
+              [['a'], ['']], [['a', 1], []], [new Array(1), []]
+            ];
+            return invalid.map(([include, exclude]) => {
+              try {api.narrativeSearchParameters(records, include, exclude, false); return false;}
+              catch {return true;}
+            });"""
+        )
+        self.assertTrue(all(outcomes), outcomes)
+        params, _ = self.roundtrip(
+            [{"incident_id": "a", "mo": "term0"}],
+            [f"term{i}" for i in range(20)],
+            [f"excluded{i}" for i in range(20)],
+        )
+        self.assertEqual(len(json.loads(params["include_terms_json"])), 20)
+        self.assertEqual(len(json.loads(params["exclude_terms_json"])), 20)
+
     def test_empty_and_control_whitespace(self):
         _, result = self.roundtrip([], "x", "\x1c\t ")
         self.assertEqual((result["total_records"], result["matches"]), (0, []))

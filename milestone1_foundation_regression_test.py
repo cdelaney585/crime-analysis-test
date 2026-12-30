@@ -412,16 +412,22 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.wait_for_function("window.crimeAnalysisDataFoundation")
         records = self.page.evaluate("window.crimeAnalysisDataFoundation.getSnapshot().records")
         projected = [{"id": record["incident_id"], "narrative": record.get("mo")} for record in records]
-        result = narrative_search(json.dumps(projected), '["entry"]', "[]", False, 40)
+        result = narrative_search(json.dumps(projected), '["entry","vehicle"]',
+                                  '["dispute","unknown"]', False, 40)
         self.page.evaluate("(result) => { window.mockNarrativeOutput = JSON.stringify(result); }", result)
         self.page.evaluate("document.getElementById('narrative-action').click()")
-        self.page.evaluate("document.getElementById('narrative-include').value = 'entry'")
+        self.page.evaluate("""() => {
+          document.getElementById('narrative-include').value = 'entry\\nvehicle';
+          document.getElementById('narrative-exclude').value = 'dispute\\nunknown';
+        }""")
         self.page.locator("#narrative-run").click()
         self.page.wait_for_function(
             "document.getElementById('narrative-status').textContent.includes('completed')")
         submission = self.page.evaluate("window.narrativeSubmission")
         self.assertEqual(submission["url"], "https://tools.example.test/task")
         self.assertEqual(json.loads(submission["parameters"]["records_json"]), projected)
+        self.assertEqual(json.loads(submission["parameters"]["include_terms_json"]), ["entry", "vehicle"])
+        self.assertEqual(json.loads(submission["parameters"]["exclude_terms_json"]), ["dispute", "unknown"])
         self.assertEqual(self.page.locator("#narrative-results tbody tr").count(),
                          min(result["match_count"], 200))
         incident_id = result["matches"][0]["record_id"]
@@ -471,7 +477,7 @@ class FoundationRegressionTests(unittest.TestCase):
         }""")
         button.click()
         self.page.wait_for_function("typeof window.releaseNarrativeSelection === 'function'")
-        self.page.locator("#narrative-include input").fill("changed")
+        self.page.locator("#narrative-include textarea").fill("changed")
         self.page.evaluate("window.releaseNarrativeSelection()")
         self.page.wait_for_function("window.narrativeSelectionQueryDone === true")
         self.page.wait_for_timeout(100)
@@ -482,7 +488,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("""() => {
           document.getElementById('working-feature-table').layer.queryFeatures = window.originalNarrativeQuery;
         }""")
-        self.page.locator("#narrative-include input").fill("entry")
+        self.page.locator("#narrative-include textarea").fill("entry\nvehicle")
         self.page.locator("#narrative-run").click()
         self.page.wait_for_function(
             "document.getElementById('narrative-status').textContent.includes('completed')")

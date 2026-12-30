@@ -72,8 +72,8 @@ text, invalid-input failure, and cancellation were verified; anonymous access
 was denied. Access by a second account remains unverified. For another deployment,
 publish and verify the Notebook, set `narrativeSearchWebToolUrl` in `config.js`
 to its HTTPS task URL, and add its exact origin to `trustedWebToolOrigins`. The
-app submits only built-in synthetic incident IDs and M.O. text, uses one ASCII
-include phrase and an optional exclusion, and reconciles every returned match.
+app submits only built-in synthetic incident IDs and M.O. text, uses up to 20
+ASCII include phrases and 20 exclusions, and reconciles every returned match.
 The interface shows at most 200 matches and reports the total. Runs consume credits.
 
 ## Connecting the descriptive statistics prototype

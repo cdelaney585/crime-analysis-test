@@ -99,9 +99,12 @@ Changing the working set or attribute clears prior results.
 ## Search synthetic narratives
 
 Open **Search** on the left rail. **Synthetic narrative search** searches the built-in synthetic M.O. field.
-Enter one literal ASCII phrase and, optionally, a phrase that excludes an entire
-record. Whole-word matching treats letters, digits, and underscores as word
-characters; matching is case-insensitive. Only synthetic incident IDs and M.O.
+Enter up to 20 literal ASCII include phrases, one per line; a record matches
+if it contains any include phrase. Optionally enter up to 20 exclusion phrases;
+any exclusion match removes the entire record. Phrases must be unique within
+each list ignoring case and contain at most 100 characters. Whole-word matching
+treats letters, digits, and underscores as word characters; matching is
+case-insensitive. Only synthetic incident IDs and M.O.
 text are sent to the owner-private web tool. The app checks returned matches
 against those records and shows at most 200, with the full match count. Select
 an incident ID to open its details and select it in the filtered feature table.

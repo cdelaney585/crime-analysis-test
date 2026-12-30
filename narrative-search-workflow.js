@@ -7,6 +7,13 @@ function safeError(error) {
     .replace(/((?:token|access_token|code)\s*[=:]\s*)[^\s&,]+/gi, "$1[redacted]");
 }
 
+function phraseLines(value) {
+  if (typeof value !== "string" || value.length > 2100) {
+    throw new Error("Each phrase list must contain at most 2100 characters.");
+  }
+  return value.split("\n").filter((line) => /[^\x09-\x0d\x1c-\x20]/.test(line));
+}
+
 function renderResult(container, result, selectRecord) {
   const summary = document.createElement("p");
   summary.className = "help-text";
@@ -81,6 +88,7 @@ export function initializeNarrativeSearchWorkflow({
   for (const input of [includeInput, excludeInput]) {
     input.addEventListener("input", invalidate);
     input.addEventListener("calciteInputInput", invalidate);
+    input.addEventListener("calciteTextAreaInput", invalidate);
   }
   wholeWordInput.addEventListener("change", invalidate);
   wholeWordInput.addEventListener("calciteCheckboxChange", invalidate);
@@ -109,10 +117,12 @@ export function initializeNarrativeSearchWorkflow({
     }
     let snapshot;
     let parameters;
-    const include = includeInput.value;
-    const exclude = excludeInput.value;
+    let include;
+    let exclude;
     const wholeWord = wholeWordInput.checked;
     try {
+      include = phraseLines(includeInput.value);
+      exclude = phraseLines(excludeInput.value);
       snapshot = getSnapshot();
       if (!snapshot || snapshot.status !== "ready" || snapshot.incomplete || !Array.isArray(snapshot.records)) {
         throw new Error("No complete applied working set is available.");
