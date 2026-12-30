@@ -8,6 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from notebooks.aoristic_profile import aoristic_profile
 from notebooks.concentration_80_20 import concentration_80_20
 from notebooks.descriptive_statistics import descriptive_statistics
 from notebooks.narrative_search import narrative_search
@@ -583,6 +584,61 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertIn("unadjusted for multiple testing", self.page.locator("#near-repeat-results").inner_text())
         self.page.locator("#near-repeat-seed input").fill("2027")
         self.assertEqual(self.page.locator("#near-repeat-results tbody tr").count(), 0)
+
+    def test_aoristic_control_is_disabled_until_published(self):
+        self.assertTrue(self.page.evaluate("document.getElementById('aoristic-run').disabled"))
+        self.assertIn("published and configured", self.page.locator("#aoristic-status").text_content())
+
+    def test_aoristic_control_runs_only_simulated_synthetic_windows(self):
+        source = (ROOT / "app.js").read_text(encoding="utf-8")
+        source = source.replace("isSignedIn: () => !!signedInCredential", "isSignedIn: () => true")
+        source = source.replace(
+            'loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js")',
+            "loadGeoprocessor: async () => window.mockGeoprocessor")
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        config = config.replace("defaultSampleCount: 1000", "defaultSampleCount: 10")
+        config = re.sub(r'aoristicProfileWebToolUrl: "[^"]*"',
+                        'aoristicProfileWebToolUrl: "https://tools.example.test/task"', config)
+        config = re.sub(r"trustedWebToolOrigins: \[[^\]]*\]",
+                        'trustedWebToolOrigins: ["https://tools.example.test"]', config)
+        self.page.route("**/app.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=source))
+        self.page.route("**/config.js", lambda route: route.fulfill(
+            status=200, content_type="application/javascript", body=config))
+        self.page.add_init_script("""(() => {
+          window.mockGeoprocessor = {async submitJob(url, parameters) {
+            window.aoristicSubmission = {url, parameters};
+            return {jobId: 'mock-aoristic', jobStatus: 'job-succeeded',
+              async waitForJobCompletion() { return this; },
+              async fetchResultData(name) {
+                if (name !== 'profile_json') throw new Error('Unexpected output requested');
+                return {value: window.mockAoristicOutput};
+              }};
+          }};
+        })();""")
+        self.page.reload()
+        self.page.wait_for_function("window.crimeAnalysisDataFoundation")
+        parameters = self.page.evaluate("""async () => {
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          document.getElementById('apply-filter').click();
+          const {aoristicParameters} = await import('/aoristic-client.js');
+          return aoristicParameters(crimeAnalysisDataFoundation.getSnapshot().records, 0);
+        }""")
+        self.assertEqual(len(json.loads(parameters["intervals_json"])), 10)
+        result = aoristic_profile(parameters["intervals_json"], 0)
+        self.page.evaluate("(result) => { window.mockAoristicOutput = JSON.stringify(result); }", result)
+        self.page.evaluate("""() => {
+          document.getElementById('analysis-action').click();
+          document.querySelector('calcite-block[heading="Aoristic time-span profile"]').expanded = true;
+        }""")
+        self.page.locator("#aoristic-run").click()
+        self.page.wait_for_function("document.getElementById('aoristic-status').textContent.includes('completed')")
+        self.assertEqual(self.page.evaluate("window.aoristicSubmission.parameters"), parameters)
+        self.assertEqual(self.page.locator("#aoristic-results tbody tr").count(), 7)
+        self.assertIn("not real incident intervals", self.page.locator("#aoristic-results").inner_text())
+        self.page.locator("#aoristic-offset input").fill("60")
+        self.assertEqual(self.page.locator("#aoristic-results table").count(), 0)
 
     def test_statistics_analysis_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")

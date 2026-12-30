@@ -89,6 +89,17 @@ Only timestamps are sent to the configured tool.
 The app independently checks the returned hourly and daily counts and missing
 or invalid totals against those submitted timestamps before displaying them.
 
+The experimental **Aoristic time-span profile** is unavailable until its
+Notebook is published and configured. Its interface is for the built-in
+synthetic dataset only; it fabricates a 30–240 minute window starting at each
+synthetic incident timestamp, using the working-set ID to choose the duration.
+These are not real incident intervals. It distributes one unit uniformly
+across each window's weekday/hour bins, using a fixed UTC offset without
+daylight-saving changes. Filters apply to the synthetic incident timestamp, not
+window overlap. The app checks returned counts and weights against those
+submitted windows. Displayed weights are rounded. Runs consume ArcGIS credits;
+the result is not a forecast or a verified vendor-equivalent method.
+
 The **80/20 group concentration** prototype also uses an owner-private web tool
 and consumes credits. Other users need authorized access and the run-web-tools
 privilege. It accepts only the built-in synthetic dataset and lets you group by district, crime type, or offense
@@ -174,7 +185,8 @@ The default **Pattern report** includes detected summaries and, when completed
 for the current working set and options, the temporal profile, 80/20 concentration,
 and descriptive statistics with their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
-reports until it is run again. Hulls, search, and near-repeat results are not included.
+reports until it is run again. Hulls, aoristic, search, and near-repeat results
+are not included.
 
 For **Selected incident summaries (partial)**, select 1–100 incidents in the
 applied feature table before exporting. Changing the working set clears the

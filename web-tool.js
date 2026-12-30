@@ -14,6 +14,34 @@ export function validateWebToolUrl(value, trustedOrigins) {
   return url.href.replace(/\/$/, "");
 }
 
+export function rejectDuplicateJsonKeys(raw) {
+  const stack = [];
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '"') {
+      const start = i++;
+      while (i < raw.length) {
+        if (raw[i] === "\\") i += 2;
+        else if (raw[i] === '"') break;
+        else i++;
+      }
+      const parent = stack[stack.length - 1];
+      if (parent && parent.keys && parent.expectKey) {
+        const key = JSON.parse(raw.slice(start, i + 1));
+        if (parent.keys.has(key)) throw new Error("JSON contains a duplicate object key.");
+        parent.keys.add(key);
+        parent.expectKey = false;
+      }
+    } else if (ch === "{") stack.push({ keys: new Set(), expectKey: true });
+    else if (ch === "[") stack.push({});
+    else if (ch === "}" || ch === "]") stack.pop();
+    else if (ch === ",") {
+      const parent = stack[stack.length - 1];
+      if (parent && parent.keys) parent.expectKey = true;
+    }
+  }
+}
+
 export async function runWebTool({
   geoprocessor, url, trustedOrigins, parameters, outputNames, onSubmitted, onStatus
 }) {

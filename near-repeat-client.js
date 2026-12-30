@@ -1,3 +1,5 @@
+import { rejectDuplicateJsonKeys } from "./web-tool.js";
+
 const MAX_JSON_CHARS = 262144;
 const MAX_EDGE_JSON_CHARS = 4096;
 const MAX_EVENTS = 250;
@@ -51,43 +53,12 @@ function hasExactKeys(value, keys, label) {
   }
 }
 
-function rejectDuplicateKeys(raw) {
-  const stack = [];
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '"') {
-      const start = i++;
-      while (i < raw.length) {
-        if (raw[i] === "\\") i += 2;
-        else if (raw[i] === '"') break;
-        else i++;
-      }
-      const parent = stack[stack.length - 1];
-      if (parent && parent.keys && parent.expectKey) {
-        const key = JSON.parse(raw.slice(start, i + 1));
-        if (parent.keys.has(key)) fail("JSON contains a duplicate object key.");
-        parent.keys.add(key);
-        parent.expectKey = false;
-      }
-    } else if (ch === "{") {
-      stack.push({ keys: new Set(), expectKey: true });
-    } else if (ch === "[") {
-      stack.push({});
-    } else if (ch === "}" || ch === "]") {
-      stack.pop();
-    } else if (ch === ",") {
-      const parent = stack[stack.length - 1];
-      if (parent && parent.keys) parent.expectKey = true;
-    }
-  }
-}
-
 function parseJsonText(text, name, limit) {
   if (typeof text !== "string" || !text.length || text.length > limit) {
     fail(`${name} must be nonempty JSON text within the ${limit}-character limit.`);
   }
   try {
-    rejectDuplicateKeys(text);
+    rejectDuplicateJsonKeys(text);
     return JSON.parse(text);
   } catch {
     fail(`${name} must be valid unambiguous JSON.`);
@@ -357,7 +328,7 @@ export function parseNearRepeatResult(value, params) {
   }
   let result;
   try {
-    rejectDuplicateKeys(value);
+    rejectDuplicateJsonKeys(value);
     result = JSON.parse(value);
   } catch {
     fail("Near-repeat Notebook returned invalid or ambiguous JSON.");

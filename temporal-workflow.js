@@ -1,7 +1,6 @@
 import { runWebTool, validateWebToolUrl } from "./web-tool.js";
 import { parseTemporalProfile, reconcileTemporalProfile, temporalParameters } from "./temporal-profile.js";
-
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+import { renderWeekdayHourGrid } from "./weekday-hour-grid.js";
 
 function safeError(error) {
   return String(error?.message || "Unexpected error")
@@ -10,34 +9,8 @@ function safeError(error) {
 }
 
 function renderGrid(container, profile) {
-  const table = document.createElement("table");
-  table.className = "temporal-grid";
-  const caption = document.createElement("caption");
-  caption.textContent = "Incident counts by weekday and hour, using a fixed UTC offset";
-  table.append(caption);
-  const header = table.createTHead().insertRow();
-  const corner = document.createElement("th");
-  corner.scope = "col";
-  corner.textContent = "Weekday";
-  header.append(corner);
-  for (let hour = 0; hour < 24; hour++) {
-    const th = document.createElement("th");
-    th.scope = "col";
-    th.textContent = String(hour).padStart(2, "0");
-    header.append(th);
-  }
-  const body = table.createTBody();
-  DAYS.forEach((day, dayIndex) => {
-    const row = body.insertRow();
-    const heading = document.createElement("th");
-    heading.scope = "row";
-    heading.textContent = day;
-    row.append(heading);
-    for (let hour = 0; hour < 24; hour++) {
-      row.insertCell().textContent = String(profile.counts[dayIndex * 24 + hour].count);
-    }
-  });
-  container.replaceChildren(table);
+  renderWeekdayHourGrid(container, profile.counts,
+    "Incident counts by weekday and hour, using a fixed UTC offset", (bin) => String(bin.count));
 }
 
 function renderTimeline(container, profile) {

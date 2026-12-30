@@ -123,6 +123,17 @@
             <div id="temporal-grid" class="temporal-grid-container"></div>
             <div id="temporal-timeline" class="temporal-grid-container"></div>
           </calcite-block>
+          <calcite-block heading="Aoristic time-span profile">
+            <p class="help-text">Experimental synthetic-only prototype. It invents a time window starting at each synthetic incident timestamp, lasting 30–240 minutes based on its working-set ID. These are not real incident intervals. It assumes event time is uniformly distributed within each window, uses a fixed UTC offset without daylight saving, and is not a forecast or verified vendor-equivalent method. Runs consume ArcGIS credits.</p>
+            <calcite-label>
+              UTC offset in minutes
+              <calcite-input id="aoristic-offset" type="number" value="0" min="-840" max="840" step="1"></calcite-input>
+            </calcite-label>
+            <calcite-button id="aoristic-run" kind="neutral" width="full" disabled>Run aoristic profile</calcite-button>
+            <calcite-button id="aoristic-cancel" kind="neutral" width="full" disabled>Cancel aoristic job</calcite-button>
+            <p id="aoristic-status" class="help-text" aria-live="polite">Aoristic analysis is unavailable until its Notebook web tool is published and configured.</p>
+            <div id="aoristic-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-block heading="80/20 group concentration" expanded>
             <p class="help-text">Synthetic-only method: top-fifth size = ceil(observed groups ÷ 5); the 80% target = ceil(grouped records × 0.8). Missing group values are excluded. This counts explicit groups only; it does not infer geography, causation, or future outcomes and is not vendor-equivalent.</p>
             <calcite-label>
@@ -251,7 +262,7 @@
         </calcite-panel>
         <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
-          <p class="help-text">Pattern reports include completed temporal, 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text; maps, photos, and other related-record analysis are not included. Hulls, search, and near-repeat results are not included.</p>
+          <p class="help-text">Pattern reports include completed temporal, 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text; maps, photos, and other related-record analysis are not included. Hulls, aoristic, search, and near-repeat results are not included.</p>
           <calcite-label>
             Report type
             <calcite-select id="report-type">

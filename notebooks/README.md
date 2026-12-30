@@ -28,7 +28,9 @@ allocates each valid `[start, end)` interval over fixed-offset weekday/hour bins
 in proportion to duration, assuming a uniform event time within the interval.
 It counts missing, invalid, and over-366-day intervals separately and fails
 without partial results above its work limit. It does not adjust for daylight
-saving and is not exposed in the app, which does not yet collect time windows.
+saving. The app's synthetic-only interface is disabled until this Notebook is
+published and configured; it fabricates demo windows rather than collecting
+real incident time windows.
 The near-repeat prototype uses
 explicitly projected coordinates and a conditional permutation test; its
 notebook documents pair counting, limits, and interpretation. These tools do
@@ -53,6 +55,16 @@ python -m unittest discover -s tests -p test_concentration_80_20.py -v
 These local tests do not establish that a web tool is published, that its
 parameters are configured correctly, or that its execution and outputs have the
 intended ArcGIS identity and sharing.
+
+## Connecting the aoristic prototype
+
+The Notebook is not published or live-tested. After publishing and verifying it
+with synthetic fixtures, set `aoristicProfileWebToolUrl` in `config.js` to its
+HTTPS task URL and add its exact origin to `trustedWebToolOrigins`. The app
+submits only fabricated windows derived from the built-in synthetic incident
+timestamps and checks all returned weights and counts. It does not send portal
+records, collect real incident time windows, or include this result in reports.
+Runs consume credits and require authorized access.
 
 ## Notebook-created portal outputs
 

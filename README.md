@@ -23,8 +23,8 @@ or emergency-response system.
   descriptive statistics, and literal M.O. search
 - Near-repeat interface prepared but disabled until its Notebook web tool is
   published and verified
-- Aoristic time-span Notebook prototype, unpublished and not yet available in
-  the app
+- Synthetic aoristic time-span interface prepared but disabled until its
+  Notebook web tool is published and verified
 - Local geodesic proximity search around a selected incident, with an optional
   absolute time-difference limit and temporary map markers for displayed results
 - Temporary planar convex-hull visualization for selected applied incidents
@@ -35,7 +35,7 @@ and **Report** export.
 Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. Pattern reports include completed temporal,
 concentration, and descriptive-statistics results for the current scope and
-options; hulls, search and near-repeat results are not included. Partial incident
+options; hulls, aoristic, search and near-repeat results are not included. Partial incident
 summaries export 1–100 selected records with limited fields and a capped list of
 other records with matching location text; text matches do not verify a place
 or relationship. Maps, photos, people and vehicle details, and other related-record

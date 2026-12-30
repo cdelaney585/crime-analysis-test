@@ -1,5 +1,6 @@
 import { appConfig } from "./config.js";
 import { initializeTemporalWorkflow } from "./temporal-workflow.js";
+import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
@@ -1525,6 +1526,18 @@ async function initializeApp() {
     timeline: $("temporal-timeline")
   });
   getTemporalReport = temporalWorkflow.getReport;
+  initializeAoristicWorkflow({
+    getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+    isSignedIn: () => !!signedInCredential,
+    loadGeoprocessor: () => window.$arcgis.import("@arcgis/core/rest/geoprocessor.js"),
+    toolUrl: appConfig.aoristicProfileWebToolUrl,
+    trustedOrigins: appConfig.trustedWebToolOrigins,
+    runButton: $("aoristic-run"),
+    cancelButton: $("aoristic-cancel"),
+    offsetInput: $("aoristic-offset"),
+    status: $("aoristic-status"),
+    results: $("aoristic-results")
+  });
   const concentrationWorkflow = initializeConcentrationWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     isSignedIn: () => !!signedInCredential,

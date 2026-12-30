@@ -1,3 +1,5 @@
+import { rejectDuplicateJsonKeys } from "./web-tool.js";
+
 const MAX_JSON_CHARS = 5_000_000;
 const MAX_RECORDS = 5_000;
 const MAX_TEXT_CHARS = 50_000;
@@ -161,35 +163,6 @@ function hasOccurrence(text, term, wholeWord) {
   return false;
 }
 
-// JSON.parse accepts duplicate names, which would make the tool response ambiguous.
-function rejectDuplicateKeys(raw) {
-  const stack = [];
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '"') {
-      const start = i++;
-      while (i < raw.length) {
-        if (raw[i] === "\\") i += 2;
-        else if (raw[i] === '"') break;
-        else i++;
-      }
-      const top = stack[stack.length - 1];
-      if (top && top.keys && top.expectKey) {
-        const key = JSON.parse(raw.slice(start, i + 1));
-        if (top.keys.has(key)) throw new Error("Duplicate result key.");
-        top.keys.add(key);
-        top.expectKey = false;
-      }
-    } else if (ch === "{") stack.push({ keys: new Set(), expectKey: true });
-    else if (ch === "[") stack.push({});
-    else if (ch === "}" || ch === "]") stack.pop();
-    else if (ch === ",") {
-      const top = stack[stack.length - 1];
-      if (top && top.keys) top.expectKey = true;
-    }
-  }
-}
-
 function reconcile(actual, expected) {
   if (expected === null || typeof expected !== "object") return actual === expected;
   if (Array.isArray(expected)) {
@@ -211,7 +184,7 @@ export function parseNarrativeSearchResult(raw, records, include, exclude, whole
   let result;
   try {
     result = JSON.parse(raw);
-    rejectDuplicateKeys(raw);
+    rejectDuplicateJsonKeys(raw);
   } catch {
     throw new Error("The narrative search tool returned invalid or ambiguous JSON.");
   }
