@@ -23,6 +23,8 @@ or emergency-response system.
   descriptive statistics, and literal M.O. search
 - Near-repeat interface prepared but disabled until its Notebook web tool is
   published and verified
+- Aoristic time-span Notebook prototype, unpublished and not yet available in
+  the app
 - Local geodesic proximity search around a selected incident, with an optional
   absolute time-difference limit and temporary map markers for displayed results
 - Temporary planar convex-hull visualization for selected applied incidents

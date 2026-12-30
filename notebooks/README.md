@@ -3,11 +3,13 @@
 These notebooks contain synthetic-data analysis methods. The temporal profile,
 80/20 concentration, descriptive statistics, and narrative search prototypes
 have been published as owner-private ArcGIS Online web tools and tested with
-synthetic fixtures. The near-repeat Notebook has not been published.
+synthetic fixtures. The near-repeat and aoristic-profile Notebooks have not
+been published.
 
 | Notebook | Inputs | Output |
 | --- | --- | --- |
 | `temporal_profile.ipynb` | `incidents_json` (String), `timezone_offset_minutes` (Long) | `profile_json` (String) |
+| `aoristic_profile.ipynb` | `intervals_json` (String), `timezone_offset_minutes` (Long) | `profile_json` (String) |
 | `descriptive_statistics.ipynb` | `records_json` (String), `attribute` (String) | `statistics_json` (String) |
 | `near_repeat.ipynb` | `records_json`, `distance_edges_json`, `time_edges_seconds_json`, `distance_unit` (String); `permutations`, `random_seed` (Long) | `analysis_json` (String) |
 | `narrative_search.ipynb` | Narrative records, literal include and exclude phrases, whole-word option, context length | `search_results_json` (String) |
@@ -21,7 +23,13 @@ credentials or sensitive records into notebooks or their parameters.
 
 The temporal profile uses a fixed UTC offset and does not apply daylight-saving
 rules. Its daily timeline omits dates without incidents. The statistical tool documents its quantile and variance definitions
-and reports invalid or unrepresentable values. The near-repeat prototype uses
+and reports invalid or unrepresentable values. The unpublished aoristic profile
+allocates each valid `[start, end)` interval over fixed-offset weekday/hour bins
+in proportion to duration, assuming a uniform event time within the interval.
+It counts missing, invalid, and over-366-day intervals separately and fails
+without partial results above its work limit. It does not adjust for daylight
+saving and is not exposed in the app, which does not yet collect time windows.
+The near-repeat prototype uses
 explicitly projected coordinates and a conditional permutation test; its
 notebook documents pair counting, limits, and interpretation. These tools do
 not make predictions. The narrative search is a bounded literal-search
@@ -35,6 +43,7 @@ notebook implementation cell and run:
 
 ```text
 python -m unittest discover -s tests -p test_temporal_profile.py -v
+python -m unittest discover -s tests -p test_aoristic_profile.py -v
 python -m unittest discover -s tests -p test_descriptive_statistics.py -v
 python -m unittest discover -s tests -p test_near_repeat.py -v
 python -m unittest discover -s tests -p test_narrative_search.py -v

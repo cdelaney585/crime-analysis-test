@@ -26,6 +26,7 @@ jobs:
       - name: Test notebook analyses
         run: |
           python -m unittest discover -s tests -p test_temporal_profile.py
+          python -m unittest discover -s tests -p test_aoristic_profile.py
           python -m unittest discover -s tests -p test_descriptive_statistics.py
           python -m unittest discover -s tests -p test_near_repeat.py
           python -m unittest discover -s tests -p test_narrative_search.py
