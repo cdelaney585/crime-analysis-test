@@ -403,6 +403,28 @@ class LocalSeriesCandidatesWorkflowTests(unittest.TestCase):
         self.assertIsNotNone(self.report())
         self.assertEqual(self.page.evaluate("projectedPoints.length"), 2)
 
+    def test_summary_and_table_precede_expandable_method_details(self):
+        self.run_workflow()
+        results = self.page.locator("#synthetic-series-results")
+        self.assertIn("not validated series", results.inner_text())
+        self.assertTrue(results.locator("table").evaluate(
+            "(table) => !!(table.compareDocumentPosition(table.parentElement.querySelector('details')) & Node.DOCUMENT_POSITION_FOLLOWING)"))
+        details = results.locator("details")
+        self.assertFalse(details.evaluate("(element) => element.open"))
+        details.locator("summary").focus()
+        self.page.keyboard.press("Enter")
+        self.assertTrue(details.evaluate("(element) => element.open"))
+        self.assertIn("Projected distances have distortion", details.inner_text())
+        self.assertTrue(any("Projected distances have distortion" in note
+                            for note in self.report()["content"]["notes"]))
+
+    def test_over_limit_guides_analyst_to_apply_filters(self):
+        self.page.evaluate("snapshot.records = makeRecords(251)")
+        self.run_workflow()
+        self.assertIn("Apply filters to reduce the complete synthetic working set to 250 records or fewer",
+                      self.status())
+        self.assertIsNone(self.report())
+
     def test_empty_singleton_and_no_matches(self):
         for count in [0, 1, 3]:
             with self.subTest(count=count):

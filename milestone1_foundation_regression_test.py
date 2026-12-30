@@ -490,6 +490,29 @@ class FoundationRegressionTests(unittest.TestCase):
                 button.focus()
                 self.page.keyboard.press("Enter")
 
+    def test_synthetic_grid_mobile_region_scrolls_with_keyboard(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.wait_for_function(
+            "crimeAnalysisDataFoundation.getSnapshot().status === 'ready' && "
+            "!document.getElementById('synthetic-grid-run').disabled", timeout=30000)
+        self.page.evaluate("document.getElementById('analysis-action').setFocus()")
+        self.page.keyboard.press("Enter")
+        self.page.get_by_role(
+            "button", name="Synthetic projected square-grid counts", exact=True
+        ).click()
+        self.page.locator("#synthetic-grid-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-grid-status').textContent.includes('completed')",
+            timeout=30000)
+        region = self.page.get_by_role(
+            "region", name="Synthetic grid results; scroll horizontally to view all columns")
+        self.assertIn("Scroll horizontally to view all grid columns.", region.inner_text())
+        self.assertTrue(region.evaluate("(element) => element.scrollWidth > element.clientWidth"))
+        region.focus()
+        self.page.keyboard.press("ArrowRight")
+        self.page.wait_for_function(
+            "document.getElementById('synthetic-grid-results').scrollLeft > 0")
+
     def test_synthetic_grid_runs_in_analyze_and_invalidates_its_report(self):
         self.page.wait_for_function(
             "crimeAnalysisDataFoundation.getSnapshot().status === 'ready' && "

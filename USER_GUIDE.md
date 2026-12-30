@@ -101,8 +101,9 @@ their upper edges. Invalid coordinates or coordinates outside the supported
 UTM zone bounds (longitude −90 inclusive to −84 exclusive, latitude 0–84
 inclusive) reject the run rather than dropping records.
 The table and Pattern report show at most 200 ranked occupied cells. The
-projection introduces distance distortion and coordinate precision can affect
-boundary membership; cells and counts do not establish hot spots, rates,
+grid results region can be focused and scrolled horizontally to reach all
+columns. The projection introduces distance distortion, and coordinate
+precision can affect boundary membership; cells and counts do not establish hot spots, rates,
 geographic coverage, or operational findings. This prototype
 does not accept portal layers. Local projection and counting may temporarily
 make the page unresponsive for large working sets. Changing the applied set
@@ -242,7 +243,8 @@ sampled. Changing the applied set or either threshold clears the result.
 The table and Pattern report show at most 50
 groups, 25 incident IDs per group, and 50 unmatched singletons, with omission
 counts. Select a displayed incident ID to open its details. The Pattern report
-lists IDs as text; pair details are not included. These groups are not
+lists IDs as text; pair details are not included. Expand the **Method and limitations**
+disclosure below the table for the detailed notes. These groups are not
 validated series, identity resolution, evidence of relationships,
 significance, risk, or predictions.
 

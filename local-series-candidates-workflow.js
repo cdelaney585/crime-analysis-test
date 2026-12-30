@@ -73,7 +73,7 @@ function readSnapshot(getSnapshot) {
     throw new Error("The applied working set requires a nonnegative safe-integer revision.");
   }
   if (snapshot.records.length > MAX_RECORDS) {
-    throw new Error("Select at most 250 complete synthetic records; no records are sampled or dropped.");
+    throw new Error("Apply filters to reduce the complete synthetic working set to 250 records or fewer; no records are sampled or dropped.");
   }
   const ids = new Set();
   const objectIds = new Set();
@@ -153,12 +153,13 @@ function reportContent(result, revision) {
 
 function renderContent(results, content, onSelect) {
   const document = results.ownerDocument;
-  const nodes = content.notes.map(note => {
+  const paragraph = note => {
     const paragraph = document.createElement("p");
     paragraph.className = "help-text";
     paragraph.textContent = note;
     return paragraph;
-  });
+  };
+  const nodes = [...content.notes.slice(0, 3), LIMITATIONS[0]].map(paragraph);
   const table = document.createElement("table");
   table.className = "concentration-results-table";
   const caption = document.createElement("caption");
@@ -194,7 +195,12 @@ function renderContent(results, content, onSelect) {
       row.append(cell);
     });
   }
-  results.replaceChildren(...nodes, table);
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "Method and limitations";
+  details.append(summary, ...content.notes.slice(3)
+    .filter(note => note !== LIMITATIONS[0]).map(paragraph));
+  results.replaceChildren(...nodes, table, details);
 }
 
 /**

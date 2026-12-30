@@ -109,6 +109,7 @@ class LocalSyntheticGridWorkflowTests(unittest.TestCase):
 
     def test_initialization_enables_initially_disabled_run_button(self):
         self.assertFalse(self.page.locator("#run").is_disabled())
+        self.assertIsNone(self.page.locator("#results").get_attribute("tabindex"))
         self.run_and_wait()
         self.assertIsNotNone(self.page.evaluate("window.workflow.getReport()"))
 
@@ -148,6 +149,10 @@ class LocalSyntheticGridWorkflowTests(unittest.TestCase):
 
     def test_empty_singleton_and_multiple_applied_records(self):
         self.run_and_wait()
+        self.assertEqual(self.page.locator("#results").get_attribute("role"), "region")
+        self.assertEqual(self.page.locator("#results").get_attribute("tabindex"), "0")
+        self.assertIn("Scroll horizontally to view all grid columns.",
+                      self.page.locator("#results").inner_text())
         empty = self.page.evaluate("window.workflow.getReport()")
         self.assertEqual(empty["source"], "synthetic")
         self.assertEqual(empty["field"], "grid")
@@ -183,6 +188,7 @@ class LocalSyntheticGridWorkflowTests(unittest.TestCase):
                 self.assertIn("failed:", self.page.locator("#status").inner_text())
                 self.assertIsNone(self.page.evaluate("window.workflow.getReport()"))
                 self.assertEqual(self.page.locator("#results table").count(), 0)
+                self.assertIsNone(self.page.locator("#results").get_attribute("tabindex"))
                 self.page.locator("#size").fill("10")
 
         self.page.evaluate("window.snapshot.source = 'portal'")

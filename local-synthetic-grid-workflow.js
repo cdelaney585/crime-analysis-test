@@ -69,6 +69,7 @@ function renderGrid(results, snapshot, cellSize, grid) {
     "Cell membership uses exact decimal arithmetic on the serialized projected-coordinate decimals and the cell-size decimal. Displayed bounds and other numeric output are rounded JavaScript numbers.");
   addNote(caveats,
     "Synthetic status is caller-declared and is not independently verified. Counts do not establish coverage, rates, hot spots, or inferential conclusions, and are not equivalent to results from any vendor.");
+  addNote(caveats, "Scroll horizontally to view all grid columns.");
 
   const table = document.createElement("table");
   table.className = "concentration-results-table";
@@ -126,6 +127,7 @@ function renderGrid(results, snapshot, cellSize, grid) {
 
   const reportNotes = document.createElement("div");
   for (const note of notes) addNote(reportNotes, note);
+  results.tabIndex = 0;
   results.replaceChildren(summary, caveats, table, reportNotes);
   return {
     columns: ["Column index", "Row index", "Count", "Min X (m)", "Min Y (m)", "Max X (m)", "Max Y (m)"],
@@ -151,12 +153,15 @@ export function initializeLocalSyntheticGridWorkflow({
     return { getReport: () => null };
   }
 
+  results.setAttribute("role", "region");
+  results.setAttribute("aria-label", "Synthetic grid results; scroll horizontally to view all columns");
   let report = null;
   let generation = 0;
 
   const invalidate = (message = "Set a cell size, then run the synthetic grid for the applied working set.") => {
     generation++;
     report = null;
+    results.removeAttribute("tabindex");
     results.replaceChildren();
     status.textContent = message;
   };
@@ -169,6 +174,7 @@ export function initializeLocalSyntheticGridWorkflow({
   runButton.addEventListener("click", async () => {
     const request = ++generation;
     report = null;
+    results.removeAttribute("tabindex");
     results.replaceChildren();
     status.textContent = "Projecting the complete applied synthetic snapshot and counting grid cells…";
     try {
@@ -222,6 +228,7 @@ export function initializeLocalSyntheticGridWorkflow({
     } catch (error) {
       if (request !== generation) return;
       report = null;
+      results.removeAttribute("tabindex");
       results.replaceChildren();
       status.textContent = `Local synthetic grid failed: ${safeError(error)}`;
     }
