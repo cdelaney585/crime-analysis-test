@@ -616,6 +616,35 @@ function clearFeatureSelection(message = "Select an incident or cluster on the m
   $("feature-status").textContent = message;
 }
 
+async function selectNarrativeIncident(incidentId, revision, isCurrent) {
+  const table = $("working-feature-table");
+  const layer = syntheticLayer;
+  const records = appliedRecords.filter((record) => record.incident_id === incidentId);
+  if (!isCurrent()) return false;
+  if (workingStatus !== "ready" || workingSet || revision !== snapshotRevision ||
+      !layer || table.layer !== layer || !table.highlightIds ||
+      records.length !== 1 || records[0].OBJECTID == null) {
+    throw new Error("The incident is no longer available in the applied synthetic working set.");
+  }
+  const objectId = records[0].OBJECTID;
+  const request = ++selectionRequest;
+  const result = await layer.queryFeatures({ objectIds: [objectId], outFields: ["*"], returnGeometry: true });
+  if (!isCurrent() || request !== selectionRequest || revision !== snapshotRevision ||
+      workingStatus !== "ready" || workingSet || layer !== syntheticLayer || table.layer !== layer) return false;
+  const feature = result.features?.[0];
+  if (result.features?.length !== 1 || feature.getObjectId() !== objectId ||
+      feature.attributes.incident_id !== incidentId) {
+    throw new Error("The matching incident could not be verified in the current layer.");
+  }
+  table.highlightIds.removeAll();
+  table.highlightIds.add(objectId);
+  $("selected-features").features = [feature];
+  $("selected-features").open = true;
+  $("feature-status").textContent = "";
+  setPane($("secondary-shell"), "features-pane", true);
+  return true;
+}
+
 async function selectMapFeatures(event) {
   if ($("map-sketch").activeTool) return;
   clearFeatureSelection("Loading feature details...");
@@ -1318,7 +1347,8 @@ async function initializeApp() {
     excludeInput: $("narrative-exclude"),
     wholeWordInput: $("narrative-whole-word"),
     status: $("narrative-status"),
-    results: $("narrative-results")
+    results: $("narrative-results"),
+    selectRecord: selectNarrativeIncident
   });
 
   $("apply-filter").addEventListener("click", () => {

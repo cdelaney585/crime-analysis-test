@@ -7,7 +7,7 @@ function safeError(error) {
     .replace(/((?:token|access_token|code)\s*[=:]\s*)[^\s&,]+/gi, "$1[redacted]");
 }
 
-function renderResult(container, result) {
+function renderResult(container, result, selectRecord) {
   const summary = document.createElement("p");
   summary.className = "help-text";
   const shown = Math.min(result.match_count, 200);
@@ -31,7 +31,13 @@ function renderResult(container, result) {
     const row = body.insertRow();
     const id = document.createElement("th");
     id.scope = "row";
-    id.textContent = match.record_id;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "narrative-result-link";
+    button.textContent = match.record_id;
+    button.setAttribute("aria-label", `View incident ${match.record_id} details`);
+    button.addEventListener("click", () => selectRecord(match.record_id, button));
+    id.append(button);
     row.append(id);
     row.insertCell().textContent = match.term;
     row.insertCell().textContent = match.context;
@@ -41,9 +47,11 @@ function renderResult(container, result) {
 
 export function initializeNarrativeSearchWorkflow({
   getSnapshot, isSignedIn, loadGeoprocessor, toolUrl, trustedOrigins,
-  runButton, cancelButton, includeInput, excludeInput, wholeWordInput, status, results
+  runButton, cancelButton, includeInput, excludeInput, wholeWordInput, status, results,
+  selectRecord
 }) {
   let activeRun = null;
+  let selectionAttempt = 0;
   let configurationError = "";
   try {
     validateWebToolUrl(toolUrl, trustedOrigins);
@@ -58,6 +66,7 @@ export function initializeNarrativeSearchWorkflow({
     cancelButton.disabled = !activeRun?.job || !!activeRun.cancelRequested;
   };
   const invalidate = () => {
+    selectionAttempt++;
     results.replaceChildren();
     if (activeRun) {
       activeRun.invalidated = true;
@@ -150,7 +159,23 @@ export function initializeNarrativeSearchWorkflow({
         return;
       }
       const result = parseNarrativeSearchResult(response.outputs.search_results_json, snapshot.records, include, exclude, wholeWord);
-      renderResult(results, result);
+      renderResult(results, result, async (id, button) => {
+        const attempt = ++selectionAttempt;
+        const isCurrent = () => attempt === selectionAttempt && results.contains(button);
+        status.textContent = "Opening incident details...";
+        try {
+          const opened = await selectRecord(id, run.revision, isCurrent);
+          if (isCurrent()) {
+            status.textContent = opened
+              ? "Incident details opened."
+              : "Selection changed; incident details were not opened.";
+          }
+        } catch (error) {
+          if (isCurrent()) {
+            status.textContent = `Incident details could not be opened: ${safeError(error)}`;
+          }
+        }
+      });
       status.textContent = `Narrative search completed for ${snapshot.sourceLabel}.`;
     } catch (error) {
       if (run.invalidated) {

@@ -98,8 +98,9 @@ Enter one literal ASCII phrase and, optionally, a phrase that excludes an entire
 record. Whole-word matching treats letters, digits, and underscores as word
 characters; matching is case-insensitive. Only synthetic incident IDs and M.O.
 text are sent to the owner-private web tool. The app checks returned matches
-against those records and shows at most 200, with the full match count. Changing
-the working set or search options clears prior results. Runs consume credits.
+against those records and shows at most 200, with the full match count. Select
+an incident ID to open its details and select it in the filtered feature table.
+Changing the working set or search options clears prior results. Runs consume credits.
 Matches are descriptive and do not infer intent or guilt.
 
 ## Export

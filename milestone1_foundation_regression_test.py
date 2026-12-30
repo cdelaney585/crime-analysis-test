@@ -367,11 +367,84 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(json.loads(submission["parameters"]["records_json"]), projected)
         self.assertEqual(self.page.locator("#narrative-results tbody tr").count(),
                          min(result["match_count"], 200))
+        incident_id = result["matches"][0]["record_id"]
+        object_id = next(record["OBJECTID"] for record in records if record["incident_id"] == incident_id)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.wait_for_function(
+            "document.getElementById('primary-shell').displayMode === 'overlay'")
+        button = self.page.get_by_role("button", name=f"View incident {incident_id} details").first
+        button.focus()
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_function(
+            "(id) => (document.getElementById('selected-features').features || []).some(f => f.getObjectId() === id)",
+            arg=object_id)
+        self.assertIn(object_id, self.page.evaluate(
+            "document.getElementById('working-feature-table').highlightIds.toArray()"))
+        self.assertFalse(self.page.locator("#features-pane").evaluate("(pane) => pane.hidden"))
+        self.assertTrue(self.page.evaluate("document.getElementById('primary-shell').collapsed"))
+        self.page.evaluate("document.getElementById('features-action').click()")
+
+        self.page.evaluate("""() => {
+          if (document.getElementById('narrative-pane').hidden) {
+            document.getElementById('narrative-action').click();
+          }
+        }""")
+        self.page.evaluate("""() => {
+          const table = document.getElementById('working-feature-table');
+          table.highlightIds.removeAll();
+          document.getElementById('selected-features').features = [];
+          window.originalNarrativeQuery = table.layer.queryFeatures.bind(table.layer);
+        }""")
+        self.page.wait_for_timeout(300)
+        self.page.evaluate("""() => {
+          document.getElementById('working-feature-table').layer.queryFeatures = async () => ({features: []});
+        }""")
+        button.click()
+        self.page.wait_for_function(
+            "document.getElementById('narrative-status').textContent.includes('could not be verified')")
+
+        self.page.evaluate("""() => {
+          const layer = document.getElementById('working-feature-table').layer;
+          layer.queryFeatures = (...args) => new Promise(resolve => {
+            window.releaseNarrativeSelection = () => window.originalNarrativeQuery(...args).then(result => {
+              window.narrativeSelectionQueryDone = true;
+              resolve(result);
+            });
+          });
+        }""")
+        button.click()
+        self.page.wait_for_function("typeof window.releaseNarrativeSelection === 'function'")
+        self.page.locator("#narrative-include input").fill("changed")
+        self.page.evaluate("window.releaseNarrativeSelection()")
+        self.page.wait_for_function("window.narrativeSelectionQueryDone === true")
+        self.page.wait_for_timeout(100)
+        self.assertEqual(self.page.evaluate(
+            "(document.getElementById('selected-features').features || []).length"), 0)
+        self.assertTrue(self.page.locator("#features-pane").evaluate("(pane) => pane.hidden"))
+        self.assertEqual(self.page.locator("#narrative-results tbody tr").count(), 0)
+        self.page.evaluate("""() => {
+          document.getElementById('working-feature-table').layer.queryFeatures = window.originalNarrativeQuery;
+        }""")
+        self.page.locator("#narrative-include input").fill("entry")
+        self.page.locator("#narrative-run").click()
+        self.page.wait_for_function(
+            "document.getElementById('narrative-status').textContent.includes('completed')")
+        self.page.evaluate("""() => {
+          document.getElementById('working-feature-table').layer.queryFeatures = () =>
+            new Promise(resolve => {window.releaseChangedWorkingSet = () => resolve({features: []});});
+        }""")
+        button.click()
+        self.page.wait_for_function("typeof window.releaseChangedWorkingSet === 'function'")
+        self.page.evaluate("document.getElementById('apply-filter').click()")
+        self.page.evaluate("window.releaseChangedWorkingSet()")
+        self.page.wait_for_timeout(100)
+        self.assertEqual(self.page.evaluate(
+            "(document.getElementById('selected-features').features || []).length"), 0)
+        self.assertTrue(self.page.locator("#features-pane").evaluate("(pane) => pane.hidden"))
         self.page.evaluate("document.getElementById('patterns-action').click()")
         self.page.evaluate("document.getElementById('filters-action').click()")
         self.page.evaluate("document.getElementById('narrative-action').click()")
-        self.assertEqual(self.page.locator("#narrative-results tbody tr").count(),
-                         min(result["match_count"], 200))
+        self.assertEqual(self.page.locator("#narrative-results tbody tr").count(), 0)
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#narrative-results tbody tr").count(), 0)
 
