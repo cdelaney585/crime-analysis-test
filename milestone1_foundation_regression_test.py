@@ -48,6 +48,7 @@ class FoundationRegressionTests(unittest.TestCase):
               updateChartsAndPatterns, renderTemporalReport,
               loadPortalItem, applyMappingAndRefresh, applyCurrentDatasetFilters, selectMapFeatures, publishSyntheticLayer,
               setLayer: (layer) => { FeatureLayer = layer; },
+              setSyntheticRecords: (records) => { syntheticRecords = records; },
               signIn: () => { signedInCredential = { userId: 'test', token: 'test-token' }; },
               mapping: () => mappingState,
               activeLayer: () => syntheticLayer,
@@ -233,6 +234,151 @@ class FoundationRegressionTests(unittest.TestCase):
         }""")
         self.assertEqual(result["status"], "ready")
         self.assertEqual([r["OBJECTID"] for r in result["records"]], [2, 3])
+
+    def test_portal_weekday_uses_browser_local_dst_and_missing_dates(self):
+        self.install_service_with_client_layer()
+        result = self.page.evaluate("""async () => {
+          const defaults = crimeAnalysisDataFoundation.getSnapshot().filters;
+          const dates = ['2024-01-15T05:59:59Z', '2024-01-15T06:00:00Z',
+            '2024-03-11T04:59:59Z', '2024-03-11T05:00:00Z', null];
+          fixture.forEach((f, index) => f.attributes.incident_date =
+            dates[index] === null ? null : Date.parse(dates[index]));
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          await testFoundation.loadPortalItem();
+          const all = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('weekday-filter').value = 'monday';
+          document.getElementById('apply-filter').click();
+          const monday = crimeAnalysisDataFoundation.getSnapshot();
+          const status = document.getElementById('feature-table-status').textContent;
+          const layerCount = testFoundation.activeLayer().source.length;
+          const tableSame = document.getElementById('working-feature-table').layer === testFoundation.activeLayer();
+          const count = document.getElementById('incident-count').textContent;
+          const chartTotal = [...document.querySelectorAll('#time-chart .bar-row strong')]
+            .reduce((sum, item) => sum + Number(item.textContent), 0);
+          document.getElementById('local-temporal-run').click();
+          const summary = document.getElementById('local-temporal-summary').textContent;
+          ['before-after-before-start', 'before-after-before-end',
+           'before-after-after-start', 'before-after-after-end'].forEach((id, index) => {
+            document.getElementById(id).value = ['2024-01-15T00:00:00Z', '2024-01-16T00:00:00Z',
+              '2024-03-11T00:00:00Z', '2024-03-12T00:00:00Z'][index];
+          });
+          document.getElementById('before-after-run').click();
+          const beforeAfter = document.getElementById('before-after-results').textContent;
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('weekday-filter').value = 'sunday';
+          document.getElementById('export-pdf').click();
+          const beforeApply = crimeAnalysisDataFoundation.getSnapshot();
+          const mondayReport = html;
+          document.getElementById('apply-filter').click();
+          document.getElementById('export-pdf').click();
+          const sunday = crimeAnalysisDataFoundation.getSnapshot();
+          const clearedReport = html;
+          document.getElementById('crime-filter').value = 'OTHER';
+          document.getElementById('apply-filter').click();
+          const combined = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('text-filter').value = 'unapplied';
+          document.getElementById('reset-filter').click();
+          const reset = crimeAnalysisDataFoundation.getSnapshot();
+          return {all, monday, status, layerCount, tableSame, count, chartTotal, summary, beforeAfter,
+            beforeApply, mondayReport, sunday, clearedReport, combined, reset, defaults};
+        }""")
+        self.assertEqual(len(result["all"]["records"]), 5)
+        self.assertEqual(result["all"]["excludedMissingDate"], 0)
+        self.assertEqual([r["OBJECTID"] for r in result["monday"]["records"]], [2, 4])
+        self.assertEqual(result["monday"]["filters"]["weekday"], "monday")
+        self.assertEqual(result["monday"]["excludedMissingDate"], 1)
+        self.assertIn("1 records matching the other filters", result["status"])
+        self.assertEqual(result["layerCount"], 2)
+        self.assertTrue(result["tableSame"])
+        self.assertEqual(result["count"], "2")
+        self.assertEqual(result["chartTotal"], 2)
+        self.assertIn("2 valid; 0 missing and 0 invalid", result["summary"])
+        self.assertIn("weekday monday (browser-local)", result["beforeAfter"])
+        self.assertIn("Before [2024-01-15T00:00:00Z, 2024-01-16T00:00:00Z): 1 incidents", result["beforeAfter"])
+        self.assertIn("After [2024-03-11T00:00:00Z, 2024-03-12T00:00:00Z): 1 incidents", result["beforeAfter"])
+        self.assertEqual(result["beforeApply"], result["monday"])
+        self.assertIn("<strong>Weekday:</strong> Monday", result["mondayReport"])
+        self.assertIn("<strong>Excluded for missing or invalid dates:</strong> 1", result["mondayReport"])
+        self.assertEqual([r["OBJECTID"] for r in result["sunday"]["records"]], [1, 3])
+        self.assertIn("<strong>Weekday:</strong> Sunday", result["clearedReport"])
+        self.assertIn("No completed local temporal profile is included.", result["clearedReport"])
+        self.assertIn("No completed local before/after comparison is included.", result["clearedReport"])
+        self.assertEqual(result["combined"]["records"], [])
+        self.assertEqual(result["combined"]["excludedMissingDate"], 0)
+        self.assertEqual(result["reset"]["filters"]["weekday"], "all")
+        self.assertEqual(result["reset"]["filters"]["crime"], "all")
+        self.assertEqual(result["reset"]["filters"]["text"], "")
+        self.assertEqual(result["reset"]["filters"]["start"], result["defaults"]["start"])
+        self.assertEqual(result["reset"]["filters"]["end"], result["defaults"]["end"])
+
+    def test_synthetic_weekday_missing_dates_reset_and_selected_report(self):
+        result = self.page.evaluate("""() => {
+          const seed = crimeAnalysisDataFoundation.getSnapshot().records[0];
+          const dates = ['2024-03-11T05:00:00Z', '2024-03-11T04:59:59Z', null];
+          testFoundation.setSyntheticRecords(dates.map((date, index) =>
+            ({...seed, OBJECTID: index + 1, incident_id: `fixture-${index + 1}`,
+              incident_date: date})));
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          document.getElementById('apply-filter').click();
+          const all = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('weekday-filter').value = 'monday';
+          document.getElementById('apply-filter').click();
+          const monday = crimeAnalysisDataFoundation.getSnapshot();
+          const ids = document.getElementById('working-feature-table').highlightIds;
+          ids.add(1);
+          document.getElementById('report-type').value = 'incidents';
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const report = html;
+          document.getElementById('weekday-filter').value = 'all';
+          document.getElementById('apply-filter').click();
+          const restored = crimeAnalysisDataFoundation.getSnapshot();
+          const selection = ids.toArray();
+          return {all, monday, report, restored, selection};
+        }""")
+        self.assertEqual(len(result["all"]["records"]), 3)
+        self.assertEqual(result["all"]["excludedMissingDate"], 0)
+        self.assertEqual([r["OBJECTID"] for r in result["monday"]["records"]], [1])
+        self.assertEqual(result["monday"]["excludedMissingDate"], 1)
+        self.assertIn("<strong>Weekday:</strong> Monday", result["report"])
+        self.assertIn("<strong>Excluded for missing or invalid dates:</strong> 1", result["report"])
+        self.assertIn("fixture-1", result["report"])
+        self.assertNotIn("fixture-2", result["report"])
+        self.assertEqual(len(result["restored"]["records"]), 3)
+        self.assertEqual(result["restored"]["excludedMissingDate"], 0)
+        self.assertEqual(result["selection"], [])
+
+    def test_weekday_and_date_filters_count_invalid_portal_dates_once(self):
+        self.install_service()
+        result = self.page.evaluate("""async () => {
+          const dates = [null, 'not-a-date', '2024-01-15T12:00:00Z',
+            '2024-01-22T12:00:00Z', '2024-01-16T12:00:00Z'];
+          fixture.forEach((f, index) => {
+            f.attributes.incident_date = dates[index];
+            f.attributes.crime_type = 'OTHER';
+          });
+          document.getElementById('start-date').value = '';
+          document.getElementById('end-date').value = '';
+          await testFoundation.loadPortalItem();
+          const all = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('weekday-filter').value = 'monday';
+          document.getElementById('apply-filter').click();
+          const monday = crimeAnalysisDataFoundation.getSnapshot();
+          document.getElementById('start-date').value = '2024-01-20';
+          document.getElementById('end-date').value = '2024-01-23';
+          document.getElementById('apply-filter').click();
+          return {all, monday, bounded: crimeAnalysisDataFoundation.getSnapshot()};
+        }""")
+        self.assertEqual(len(result["all"]["records"]), 5)
+        self.assertEqual(result["all"]["excludedMissingDate"], 0)
+        self.assertEqual([r["OBJECTID"] for r in result["monday"]["records"]], [3, 4])
+        self.assertEqual(result["monday"]["excludedMissingDate"], 2)
+        self.assertEqual([r["OBJECTID"] for r in result["bounded"]["records"]], [4])
+        self.assertEqual(result["bounded"]["excludedMissingDate"], 2)
 
     def test_temporal_controls_run_with_mocked_service_and_clear_on_filter(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")

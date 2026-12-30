@@ -29,6 +29,8 @@ does not change the applied working set or clear analysis results.
 - The app begins with a 14-day date window.
 - Change start and end dates to adjust the scope. Leave either boundary blank for
   an open-ended range, or both blank for all dates.
+- Optionally choose one weekday; **All days** is the default. Dates and weekdays
+  use browser-local time with daylight-saving changes, not a named time zone.
 - Choose a crime type or enter text from offense, M.O., weapon, location, or district fields.
 - Select **Apply filters**. Use **Reset to 14 days** to restore defaults.
 
@@ -99,7 +101,7 @@ after period starts. Starts are inclusive and ends exclusive; a gap is allowed.
 The result includes counts, after-minus-before difference, percent change
 (undefined for a zero before count), records outside both periods, and
 missing/invalid normalized timestamps. Portal normalization can turn invalid
-source dates into blanks. Applied date filters use browser-local dates and can
+source dates into blanks. Applied date and weekday filters use browser-local time and can
 exclude records, including those without usable dates. Neither source coverage
 nor incident completeness is verified. Counts are not rates, impact, causation,
 or forecasts. Changing inputs or the applied working set clears the result.
@@ -239,7 +241,7 @@ Matches are descriptive and do not infer intent or guilt.
 
 Open **Report** on the right rail and choose a report type, then select **Export
 PDF report**. Allow popups; the browser print dialog can save or print the report.
-Both report types identify the applied date scope, crime and text filters, incident
+Both report types identify the applied date scope, weekday, crime and text filters, incident
 count, creation time, and source, including the item ID and sublayer for a portal
 layer. Optional agency, analyst, and handling headings apply to reports until
 changed or the page is reloaded; they are not saved. Unapplied filter edits are
@@ -280,8 +282,9 @@ automatically chooses compatible fields and labels uncertain or ambiguous matche
 Use each mapping selector to correct a match. A missing or incompatible incident
 date/time field disables the working dataset. Missing optional fields disable only
 their affected filters or summaries. The app reports records with missing or invalid
-dates as excluded from date-filtered results.
-Records without a valid date are included when both date boundaries are blank;
+dates as excluded when a date boundary or weekday filter is active.
+Records without a valid date are included when both date boundaries are blank and
+the weekday is All days;
 they do not contribute to time-of-day charts. The table status and PDF report
 show the number excluded for invalid or missing dates among records matching
 the other filters.

@@ -41,6 +41,20 @@
             <calcite-input-date-picker id="end-date"></calcite-input-date-picker>
           </calcite-label>
           <calcite-label>
+            Weekday
+            <calcite-select id="weekday-filter">
+              <calcite-option value="all" label="All days" selected></calcite-option>
+              <calcite-option value="monday" label="Monday"></calcite-option>
+              <calcite-option value="tuesday" label="Tuesday"></calcite-option>
+              <calcite-option value="wednesday" label="Wednesday"></calcite-option>
+              <calcite-option value="thursday" label="Thursday"></calcite-option>
+              <calcite-option value="friday" label="Friday"></calcite-option>
+              <calcite-option value="saturday" label="Saturday"></calcite-option>
+              <calcite-option value="sunday" label="Sunday"></calcite-option>
+            </calcite-select>
+          </calcite-label>
+          <p class="help-text">Dates and weekdays use browser-local time, including daylight-saving changes. A date or weekday filter excludes missing or invalid timestamps.</p>
+          <calcite-label>
             Crime type
             <calcite-select id="crime-filter">
               <calcite-option value="all" label="All crime types"></calcite-option>
@@ -111,7 +125,7 @@
             <p id="hull-status" class="help-text" aria-live="polite"></p>
           </calcite-block>
           <calcite-block heading="Before/after incident counts (local descriptive)">
-            <p class="help-text">Compare counts in the complete applied working set, not incident rates or a measure of impact. Enter four UTC timestamps in the format YYYY-MM-DDTHH:MM:SSZ. Periods must have equal duration, with before ending no later than after starts. Starts are inclusive; ends are exclusive. Applied date filters may exclude incidents, including those with missing dates. Source coverage and completeness are not verified.</p>
+            <p class="help-text">Compare counts in the complete applied working set, not incident rates or a measure of impact. Enter four UTC timestamps in the format YYYY-MM-DDTHH:MM:SSZ. Periods must have equal duration, with before ending no later than after starts. Starts are inclusive; ends are exclusive. Applied date or weekday filters may exclude incidents, including those with missing dates. Source coverage and completeness are not verified.</p>
             <calcite-label>Before start (UTC, inclusive)<calcite-input id="before-after-before-start" placeholder="2024-01-01T00:00:00Z"></calcite-input></calcite-label>
             <calcite-label>Before end (UTC, exclusive)<calcite-input id="before-after-before-end" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
             <calcite-label>After start (UTC, inclusive)<calcite-input id="before-after-after-start" placeholder="2024-02-01T00:00:00Z"></calcite-input></calcite-label>
@@ -379,7 +393,7 @@
         <ol>
           <li>Sign in with an authorized ArcGIS Online account.</li>
           <li>Use the left rail for Filters, Data, Sketch, Analyze, and Search; use the right rail for Details, Explore, and Report. Select a rail button or its pane's close button to close it.</li>
-          <li>Use the 14-day default or set custom filters.</li>
+          <li>Use the 14-day default or set custom filters, including an optional browser-local weekday. Apply changes to update results; Reset restores All days.</li>
           <li>Switch among points, heat, and clusters.</li>
           <li>Select an incident or cluster to view its details in Selected features. Use the feature navigation controls when multiple results overlap.</li>
           <li>Use the map controls to choose a basemap or manage layers. Open Sketch on the left rail to draw; on a narrow screen, close the pane after choosing a tool to draw on the map. Sketches are not saved and can be cleared with Clear sketches.</li>

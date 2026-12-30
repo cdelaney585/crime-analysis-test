@@ -134,10 +134,12 @@ No destructive cleanup is performed automatically.
 ## Milestone 1 portal verification
 
 Test portal loading with a point hosted fixture, including an item with more than
-one query page, an empty result, end/start date boundaries, missing and ambiguous
+one query page, an empty result, end/start date and browser-local weekday boundaries
+(including daylight-saving changes), missing timestamps, missing and ambiguous
 fields, and a sublayer with incompatible geometry or unsupported object-ID queries.
 Verify that the map, accessible feature table, incident count, charts, patterns,
 selected-feature details, and report all show the same filtered record set.
+Verify that unapplied weekday edits do not change the report, and Reset restores All days.
 The app reports incomplete transfer or missing required mappings instead of
 combining a portal count with synthetic summaries.
 Verify table selection and map highlighting in the target browser and SDK version.

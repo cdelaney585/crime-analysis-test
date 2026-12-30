@@ -43,6 +43,7 @@ let sourceRevision = 0;
 let mappingState = null;
 let appliedRecords = [];
 let appliedFilters = null;
+let appliedExcludedMissingDate = 0;
 let workingStatus = "loading";
 let snapshotRevision = 0;
 let getTemporalReport = () => null;
@@ -61,7 +62,7 @@ function clearWorkingResults(message, status = "error") {
   workingStatus = status;
   appliedRecords = [];
   appliedFilters = null;
-  if (workingSet) workingSet.excludedMissingDate = 0;
+  appliedExcludedMissingDate = 0;
   clearFeatureSelection(message);
   if (view && syntheticLayer) view.map.remove(syntheticLayer);
   if (view && activeFeatureLayer) view.map.remove(activeFeatureLayer);
@@ -519,6 +520,9 @@ function filterWorkingRecords(records) {
   if (start !== null && end !== null && start > end) throw new Error("The start date must be on or before the end date.");
 
   const crime = $("crime-filter").value || "all";
+  const weekday = $("weekday-filter").value || "all";
+  const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  if (weekday !== "all" && !weekdays.includes(weekday)) throw new Error("The weekday is invalid.");
   const text = ($("text-filter").value || "").trim().toLowerCase();
   let excludedMissingDate = 0;
   const filtered = records.filter((record) => {
@@ -533,13 +537,14 @@ function filterWorkingRecords(records) {
     const rawDate = record.incident_date;
     const timestamp = rawDate == null || rawDate === "" ? NaN : new Date(rawDate).getTime();
     if (Number.isNaN(timestamp)) {
-      if (start !== null || end !== null) {
+      if (start !== null || end !== null || weekday !== "all") {
         excludedMissingDate++;
         return false;
       }
     } else {
       if (start !== null && timestamp < start) return false;
       if (end !== null && timestamp > end) return false;
+      if (weekday !== "all" && weekdays[new Date(timestamp).getDay()] !== weekday) return false;
     }
     return true;
   });
@@ -763,9 +768,10 @@ function updateSyntheticMap({ records, excludedMissingDate }) {
   updateChartsAndPatterns(records);
   updateFeatureTable(syntheticLayer, records, excludedMissingDate);
   appliedRecords = records.slice();
-  if (workingSet) workingSet.excludedMissingDate = excludedMissingDate;
+  appliedExcludedMissingDate = excludedMissingDate;
   appliedFilters = {
     start: $("start-date").value, end: $("end-date").value,
+    weekday: $("weekday-filter").value || "all",
     crime: $("crime-filter").value || "all", text: $("text-filter").value || ""
   };
   workingStatus = "ready";
@@ -1033,7 +1039,6 @@ async function loadPortalItem() {
       rawFeatures: features,
       revision: requestRevision,
       incomplete: false,
-      excludedMissingDate: 0,
       provenance: {
         sourceUrl: `${appConfig.portalUrl}/sharing/rest/content/items/${itemId}`,
         loadedAt: new Date().toISOString()
@@ -1376,7 +1381,7 @@ function renderBeforeAfterReport(report) {
     `<p>Applied records: ${escapeHtml(counts.total)}; valid timestamps outside both periods: ${escapeHtml(counts.outside)}; ` +
     `missing/blank timestamps: ${escapeHtml(counts.missing)}; invalid timestamps: ${escapeHtml(counts.invalid)}.</p>` +
     "<p>Descriptive counts only, not rates, causation, impact, or predictions. Source coverage and completeness are not verified; " +
-    "zero does not establish no incidents occurred. Applied filters can exclude records in either period and date filters exclude " +
+    "zero does not establish no incidents occurred. Applied filters can exclude records in either period and active date or weekday filters exclude " +
     "missing or invalid dates. Source normalization can turn invalid dates into blanks, so missing and invalid counts describe " +
     "normalized applied records, not necessarily original values.</p></section>";
 }
@@ -1470,6 +1475,8 @@ function exportPdfReport() {
   }
   const start = appliedFilters.start;
   const end = appliedFilters.end;
+  const weekday = appliedFilters.weekday === "all" ? "All days" :
+    appliedFilters.weekday[0].toUpperCase() + appliedFilters.weekday.slice(1);
   const crime = appliedFilters.crime;
   const text = appliedFilters.text.trim();
   const count = $("incident-count").textContent;
@@ -1510,7 +1517,7 @@ function exportPdfReport() {
     .incident-summary th,.incident-summary td{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
     @media print{.incident-summary:not(:last-of-type){break-after:page}}
   </style></head><body><h1>Crime Analysis Workbench — ${escapeHtml(title)}</h1>
-  <div class="meta">${headingFields}<strong>Created (UTC):</strong> ${escapeHtml(new Date().toISOString())}<br><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br>${selectedRecords ? `<strong>Selected incidents:</strong> ${selectedRecords.length}<br>` : ""}<strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(workingSet ? workingSet.excludedMissingDate : 0)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
+  <div class="meta">${headingFields}<strong>Created (UTC):</strong> ${escapeHtml(new Date().toISOString())}<br><strong>Scope:</strong> ${escapeHtml(start || "Any start")} to ${escapeHtml(end || "Any end")} (browser-local dates)<br><strong>Weekday:</strong> ${escapeHtml(weekday)} (browser-local time, including daylight-saving changes)<br><strong>Crime type:</strong> ${escapeHtml(crime)}<br><strong>Text filter:</strong> ${escapeHtml(text || "None")}<br><strong>Incidents:</strong> ${escapeHtml(count)}<br>${selectedRecords ? `<strong>Selected incidents:</strong> ${selectedRecords.length}<br>` : ""}<strong>Excluded for missing or invalid dates:</strong> ${escapeHtml(appliedExcludedMissingDate)} (among records matching other filters)<br><strong>Source:</strong> ${escapeHtml(workingSet ? workingSet.sourceLabel : "Synthetic dataset")}${workingSet ? `<br><strong>Item ID:</strong> ${escapeHtml(workingSet.itemId)}<br><strong>Sublayer:</strong> ${escapeHtml(workingSet.sublayerId)}` : ""}</div>
   ${reportContent}
   <p class="caveat"><strong>Caution:</strong> Exploratory analysis only. Not a prediction or a finding of causation. Independent verification is required.</p>
   <script>window.onload=()=>window.print()</script></body></html>`);
@@ -1543,7 +1550,7 @@ async function initializeApp() {
       mapping: mappingState ? { ...mappingState.mappings } : {},
       uncertainties: mappingState ? { ...mappingState.uncertainties } : {},
       incomplete: !!(workingSet && workingSet.incomplete),
-      excludedMissingDate: workingSet ? workingSet.excludedMissingDate || 0 : 0,
+      excludedMissingDate: appliedExcludedMissingDate,
       filters: appliedFilters ? { ...appliedFilters } : null,
       records: appliedRecords.map((record) => ({ ...record }))
     }),
@@ -1722,6 +1729,7 @@ async function initializeApp() {
   $("reset-filter").addEventListener("click", () => {
     $("start-date").value = isoDate(daysAgo(14));
     $("end-date").value = isoDate(new Date());
+    $("weekday-filter").value = "all";
     $("crime-filter").value = "all";
     $("text-filter").value = "";
     applyCurrentDatasetFilters();
