@@ -159,6 +159,8 @@ values with a synthetic fixture; verify the 200-row display limit, report
 provenance, and clearing after inputs or applied filters change.
 For local M.O. search, verify that optional literal exclusions remove the
 entire matching record, count exclusions once, and clear results on either edit.
+For the local field summary, verify mapped, unmapped, missing, invalid, and zero
+values against a synthetic fixture; confirm filter changes clear its report.
 The app reports incomplete transfer or missing required mappings instead of
 combining a portal count with synthetic summaries.
 Verify table selection and map highlighting in the target browser and SDK version.

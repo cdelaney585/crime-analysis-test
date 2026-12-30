@@ -295,8 +295,10 @@ changed or the page is reloaded; they are not saved. Unapplied filter edits are
 not included.
 
 The default **Pattern report** includes detected summaries and, when completed
-for the current working set and options, both temporal profiles, local before/after counts, 80/20 concentration,
-descriptive statistics, local count statistics, daily count trend, and frequency table with their methods and completion times. Changing the
+for the current working set and options, both temporal profiles, local and
+grouped before/after counts, field summary, 80/20 concentration, descriptive
+statistics, local count statistics, daily count trend, and frequency table with
+their methods and completion times. Changing the
 working set or an analysis option removes the affected result from subsequent
 reports until it is run again. Hulls, aoristic, search, and near-repeat results
 are not included.
@@ -311,6 +313,13 @@ address, physical location, or relationship. Missing location text cannot be
 matched. Maps, photos, people and vehicle details, other related-record analysis,
 and unlisted fields are not included. Verify source records independently; the
 summaries are not complete case reports.
+
+The vendor's [public report descriptions](https://bairsystems.ai/reports) list
+six report types. The partial incident summaries overlap only part of its Case
+summary; they do not include its full case content. Crime Series Bulletin,
+CompStat summary, Location profile, Staffing brief, and The briefing are not
+implemented as those reports. The Pattern report is a separate prototype, not
+a claim of vendor equivalence.
 
 ## Load a portal layer
 
@@ -337,6 +346,18 @@ show the number excluded for invalid or missing dates among records matching
 the other filters.
 Unmapped or missing victim and suspect counts remain missing; they are not treated
 as zero.
+
+Expand **Applied field summary (local)** under **Data** to count valid, missing,
+invalid, and distinct normalized values for mapped fields in the current applied
+rows. Unmapped fields are shown separately. Text is trimmed and case-sensitive;
+valid count fields are whole numbers from zero through 1,000,000,000. Dates
+are compared at millisecond precision. The tool accepts up to 10,000 rows,
+50,000 UTF-16 code units per mapped string, and 4,000,000 combined; it fails
+without sampling if a limit is exceeded. Invalid portal dates may already have
+been normalized to blanks. Incident IDs are omitted because missing IDs may
+have been replaced during normalization. These counts do not verify source
+coverage or unique cases. Filter changes clear the result; the Pattern report
+includes a completed summary for the current scope.
 
 ## Publish synthetic data
 

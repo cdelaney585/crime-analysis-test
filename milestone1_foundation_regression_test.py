@@ -242,6 +242,10 @@ class FoundationRegressionTests(unittest.TestCase):
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
         source, replacements = re.subn(
+            r'\s*<calcite-block heading="Applied field summary \(local\)" collapsible>.*?</calcite-block>',
+            "", source, count=1, flags=re.DOTALL)
+        self.assertEqual(replacements, 1)
+        source, replacements = re.subn(
             r'\s*<calcite-label>Exclude literal terms \(optional; one per line\).*?</calcite-label>',
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
@@ -255,12 +259,14 @@ class FoundationRegressionTests(unittest.TestCase):
             "window.crimeAnalysisDataFoundation?.getSnapshot().status === 'ready'", timeout=30000)
         result = self.page.evaluate("""() => ({
           groupControl: !!document.getElementById('grouped-before-after-field'),
+          summaryControl: !!document.getElementById('local-data-summary-run'),
           excludeControl: !!document.getElementById('local-lexicon-exclude'),
           searchEnabled: !document.getElementById('local-lexicon-run').disabled,
           count: Number(document.getElementById('incident-count').textContent),
           records: crimeAnalysisDataFoundation.getSnapshot().records.length
         })""")
         self.assertFalse(result["groupControl"])
+        self.assertFalse(result["summaryControl"])
         self.assertFalse(result["excludeControl"])
         self.assertTrue(result["searchEnabled"])
         self.assertGreater(result["records"], 0)
@@ -272,7 +278,37 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.reload()
         self.assertTrue(self.page.evaluate("""() =>
           document.getElementById('grouped-before-after-run').hasAttribute('disabled') &&
+          document.getElementById('local-data-summary-run').hasAttribute('disabled') &&
           document.getElementById('local-lexicon-run').hasAttribute('disabled')"""))
+
+    def test_local_field_summary_uses_portal_mapping_and_clears_on_filter(self):
+        self.install_service_with_client_layer()
+        result = self.page.evaluate("""async () => {
+          fixture[0].attributes.crime_type = null;
+          fixture[1].attributes.crime_type = 7;
+          await testFoundation.loadPortalItem();
+          document.getElementById('local-data-summary-run').click();
+          const text = document.getElementById('local-data-summary-results').textContent;
+          const rows = [...document.querySelectorAll('#local-data-summary-results tbody tr')]
+            .map(row => [...row.cells].map(cell => cell.textContent));
+          let html = '';
+          window.open = () => ({document: {write: value => {html = value;}, close(){}}});
+          document.getElementById('export-pdf').click();
+          const report = html;
+          document.getElementById('text-filter').value = 'OTHER';
+          document.getElementById('apply-filter').click();
+          document.getElementById('export-pdf').click();
+          return {text, rows, report, filteredReport:html,
+            cleared:document.getElementById('local-data-summary-results').textContent};
+        }""")
+        crime = next(row for row in result["rows"] if row[0] == "Crime type")
+        self.assertEqual(crime[1], "crime_type")
+        self.assertEqual(crime[3:], ["3", "1", "1", "2", "60%"])
+        self.assertIn("Not mapped", result["text"])
+        self.assertIn("Local field summary", result["report"])
+        self.assertIn("Mock source", result["report"])
+        self.assertIn("No completed result for Local field summary", result["filteredReport"])
+        self.assertEqual(result["cleared"], "")
 
     def test_grouped_before_after_uses_applied_portal_records_and_report(self):
         self.install_service_with_client_layer()

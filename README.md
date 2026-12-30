@@ -18,6 +18,7 @@ or emergency-response system.
 - Browser print-to-PDF pattern report and partial selected-incident summaries
 - In-app help
 - Complete portal working-set loading with field mapping, sublayer selection, and paged feature transfer
+- Local mapped-field quality summaries for applied rows, with missing and invalid counts
 - Synthetic/portal map, feature table, charts, patterns, and reports based on the applied records
 - Synthetic-only, owner-private Notebook web-tool prototypes for temporal,
   concentration, descriptive statistics, literal M.O. search, near-repeat,
@@ -45,7 +46,7 @@ synthetic Notebook prototypes are labeled and start collapsed. Expand a tool
 to review its controls and method notes.
 Analysis results remain in place when navigating between panes; changing the
 applied working set invalidates them. Pattern reports include completed temporal,
-before/after, grouped comparison, concentration, and descriptive-statistics results for the current scope and
+before/after, grouped comparison, field summary, concentration, and descriptive-statistics results for the current scope and
 options; hulls, aoristic, search and near-repeat results are not included. Partial incident
 summaries export 1–100 selected records with limited fields and a capped list of
 other records with matching location text; text matches do not verify a place
@@ -105,6 +106,10 @@ Publishing requires an ArcGIS account with:
 - Available storage and approved credits
 
 ## Validation
+
+The separate offline browser-test workflow runs local analysis tests with the
+pinned dependency in `requirements-test.txt`; it does not gate Pages or cover
+the CDN-backed full app suite or live ArcGIS access.
 
 Before operational use, verify sign-in, private item access, publishing, ownership,
 sharing, PDF export, charts, filtering, browser compatibility, keyboard operation,

@@ -118,6 +118,12 @@
             <p id="mapping-status" class="help-text" aria-live="polite">Synthetic fields are mapped automatically.</p>
             <div id="field-mapping-list" class="field-mapping-list"></div>
           </calcite-block>
+          <calcite-block heading="Applied field summary (local)" collapsible>
+            <p class="help-text">Summarize valid, missing, invalid, and distinct normalized values for mapped fields in up to 10,000 applied rows. Unmapped fields are identified separately. Mapped strings are limited to 50,000 UTF-16 code units each and 4,000,000 combined; no rows are sampled. Counts describe the applied rows, not verified source coverage or unique cases. Portal date normalization can turn invalid dates into blanks. Incident IDs are omitted because missing IDs may be replaced during normalization. If the button remains disabled, refresh the app.</p>
+            <calcite-button id="local-data-summary-run" kind="neutral" width="full" disabled>Summarize applied fields</calcite-button>
+            <p id="local-data-summary-status" class="help-text" aria-live="polite">Loading field summary. If it remains unavailable, refresh the app.</p>
+            <div id="local-data-summary-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
           <calcite-block heading="Accessible feature table" expanded>
             <p id="feature-table-status" class="help-text" aria-live="polite">No filtered records are available.</p>
             <arcgis-feature-table id="working-feature-table" reference-element="#main-map"></arcgis-feature-table>
@@ -400,7 +406,7 @@
         </calcite-panel>
         <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
-          <p class="help-text">Pattern reports include completed local and synthetic Notebook temporal profiles, local before/after counts, local frequency and group concentration, synthetic 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text; maps, photos, and other related-record analysis are not included. Hulls, aoristic, search, and near-repeat results are not included.</p>
+          <p class="help-text">Pattern reports include completed local and synthetic Notebook temporal profiles, local daily trend and before/after counts, grouped comparisons, field and count summaries, frequency and group concentration, synthetic 80/20, and descriptive-statistics results for the current options. Partial incident summaries include limited fields and matching location text; maps, photos, and other related-record analysis are not included. Hulls, aoristic, search, and near-repeat results are not included.</p>
           <calcite-label>
             Report type
             <calcite-select id="report-type">

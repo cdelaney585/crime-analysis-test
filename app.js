@@ -8,6 +8,7 @@ import { initializeAoristicWorkflow } from "./aoristic-workflow.js";
 import { initializeConcentrationWorkflow } from "./concentration-80-20-workflow.js";
 import { initializeDescriptiveStatisticsWorkflow } from "./descriptive-statistics-workflow.js";
 import { initializeLocalCountStatistics } from "./local-count-statistics.js";
+import { initializeLocalDataSummary } from "./local-data-summary.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
 import { initializeLocalLexiconWorkflow } from "./local-lexicon-workflow.js?v=exclusions-1";
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
@@ -58,6 +59,7 @@ let getGroupedBeforeAfterReport = () => null;
 let getConcentrationReport = () => null;
 let getStatisticsReport = () => null;
 let getLocalStatisticsReport = () => null;
+let getLocalDataSummaryReport = () => null;
 let getFrequencyReport = () => null;
 
 function notifyWorkingSet() {
@@ -1524,6 +1526,9 @@ function exportPdfReport() {
     renderSummaryReport(getLocalStatisticsReport(), "Local count statistics",
       { victim_count: "Victim count", suspect_count: "Suspect count" },
       "Descriptive summaries of applied count values only; not rates, causation, or predictions.") +
+    renderSummaryReport(getLocalDataSummaryReport(), "Local field summary",
+      { fields: "Mapped normalized incident fields" },
+      "Quality counts describe applied rows and normalized values, not verified source completeness or unique cases.") +
     renderSummaryReport(getFrequencyReport(), "Frequency table",
       { district: "District", crime_type: "Crime type", offense: "Offense description", location: "Location text" },
       "Counts use all applied records, grouped by trimmed, case-sensitive text values. The table displays at most 200 values. Percentages use nonblank records. Location text is not a verified address; these are not rates, causation, or predictions.");
@@ -1687,6 +1692,16 @@ async function initializeApp() {
     results: $("local-statistics-results")
   });
   getLocalStatisticsReport = localStatisticsWorkflow.getReport;
+  if ($("local-data-summary-run")) {
+    const dataSummary = initializeLocalDataSummary({
+      getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+      runButton: $("local-data-summary-run"),
+      status: $("local-data-summary-status"),
+      results: $("local-data-summary-results")
+    });
+    getLocalDataSummaryReport = dataSummary.getReport;
+    $("local-data-summary-run").disabled = false;
+  }
   const frequencyWorkflow = initializeFrequencyTable({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     fieldInput: $("frequency-field"),
