@@ -250,6 +250,10 @@ class FoundationRegressionTests(unittest.TestCase):
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
         source, replacements = re.subn(
+            r'\s*<calcite-block heading="Local regular expression M.O. search">.*?</calcite-block>',
+            "", source, count=1, flags=re.DOTALL)
+        self.assertEqual(replacements, 1)
+        source, replacements = re.subn(
             r'\s*<calcite-option id="report-location-option"[^>]*></calcite-option>',
             "", source, count=1)
         self.assertEqual(replacements, 1)
@@ -269,6 +273,7 @@ class FoundationRegressionTests(unittest.TestCase):
           groupControl: !!document.getElementById('grouped-before-after-field'),
           summaryControl: !!document.getElementById('local-data-summary-run'),
           profileControl: !!document.getElementById('report-location-option'),
+          regexControl: !!document.getElementById('local-regex-run'),
           excludeControl: !!document.getElementById('local-lexicon-exclude'),
           searchEnabled: !document.getElementById('local-lexicon-run').disabled,
           count: Number(document.getElementById('incident-count').textContent),
@@ -277,6 +282,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertFalse(result["groupControl"])
         self.assertFalse(result["summaryControl"])
         self.assertFalse(result["profileControl"])
+        self.assertFalse(result["regexControl"])
         self.assertFalse(result["excludeControl"])
         self.assertTrue(result["searchEnabled"])
         self.assertGreater(result["records"], 0)
@@ -290,6 +296,8 @@ class FoundationRegressionTests(unittest.TestCase):
           document.getElementById('grouped-before-after-run').hasAttribute('disabled') &&
           document.getElementById('local-data-summary-run').hasAttribute('disabled') &&
           document.getElementById('report-location-option').hasAttribute('disabled') &&
+          document.getElementById('local-regex-run').hasAttribute('disabled') &&
+          document.getElementById('local-regex-cancel').hasAttribute('disabled') &&
           document.getElementById('local-lexicon-run').hasAttribute('disabled')"""))
 
     def test_local_field_summary_uses_portal_mapping_and_clears_on_filter(self):
@@ -952,6 +960,80 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.locator("#local-lexicon-terms textarea").fill("car")
         self.page.locator("#local-lexicon-run").click()
         self.assertIn("no mapped field", self.page.locator("#local-lexicon-status").inner_text())
+
+    def test_local_regex_search_uses_applied_portal_rows_and_opens_source_incidents(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("""() => {
+          const Original = window.mockServiceClass;
+          window.mockServiceClass = class extends Original {
+            constructor() {
+              super();
+              this.fields.push({name:'mo',type:'string'});
+              ['Red CAR', 'no car', '', 'carpet', 'red car'].forEach(
+                (text, index) => window.fixture[index].attributes.mo = text);
+            }
+          };
+        }""")
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        self.page.evaluate("""() => {
+          document.getElementById('narrative-action').click();
+          document.querySelector('calcite-block[heading="Local regular expression M.O. search"]').expanded = true;
+        }""")
+        self.page.locator("#local-regex-pattern input").fill(r"\bcar\b")
+        self.page.locator("#local-regex-run").click()
+        self.page.wait_for_function("document.getElementById('local-regex-status').textContent.includes('completed')")
+        text = self.page.locator("#local-regex-results").inner_text()
+        self.assertIn("2 matched", text)
+        self.assertIn("1 had missing or blank text", text)
+        self.assertNotIn("no car", text)
+        self.assertIn("source object ID 2", text)
+        self.page.locator("#local-regex-ignore-case").click()
+        self.assertEqual(self.page.locator("#local-regex-results button").count(), 0)
+        self.page.locator("#local-regex-run").click()
+        self.page.wait_for_function("document.getElementById('local-regex-status').textContent.includes('completed')")
+        self.assertIn("3 matched", self.page.locator("#local-regex-results").inner_text())
+        self.page.locator("#local-regex-results button").first.click()
+        self.page.wait_for_function("""() =>
+          document.getElementById('selected-features').features?.[0]?.attributes?.OBJECTID === 1""")
+        self.page.evaluate("""() => {
+          document.getElementById('crime-filter').value = 'OTHER';
+          document.getElementById('apply-filter').click();
+        }""")
+        self.assertEqual(self.page.locator("#local-regex-results button").count(), 0)
+        self.page.locator("#local-regex-run").click()
+        self.page.wait_for_function("document.getElementById('local-regex-status').textContent.includes('completed')")
+        self.assertIn("1 matched", self.page.locator("#local-regex-results").inner_text())
+        self.page.locator("#local-regex-pattern input").fill("[")
+        self.page.locator("#local-regex-run").click()
+        self.page.wait_for_function("document.getElementById('local-regex-status').textContent.includes('failed')")
+        self.assertIn("Invalid regular expression", self.page.locator("#local-regex-status").inner_text())
+        self.assertEqual(self.page.locator("#local-regex-results button").count(), 0)
+
+    def test_local_regex_search_requires_mapped_mo_and_cancels_on_scope_change(self):
+        self.install_service_with_client_layer()
+        self.page.evaluate("window.testFoundation.loadPortalItem()")
+        self.page.wait_for_function("crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
+        self.page.evaluate("""() => {
+          document.getElementById('narrative-action').click();
+          document.querySelector('calcite-block[heading="Local regular expression M.O. search"]').expanded = true;
+        }""")
+        self.page.locator("#local-regex-pattern input").fill("car")
+        self.page.locator("#local-regex-run").click()
+        self.assertIn("no mapped field", self.page.locator("#local-regex-status").inner_text())
+        result = self.page.evaluate("""() => {
+          document.getElementById('use-synthetic').click();
+          const pattern = document.getElementById('local-regex-pattern');
+          pattern.value = '(a+)+$';
+          document.getElementById('local-regex-run').click();
+          const busy = document.getElementById('local-regex-run').disabled;
+          document.getElementById('apply-filter').click();
+          return {busy, status:document.getElementById('local-regex-status').textContent,
+            count:document.getElementById('local-regex-results').children.length};
+        }""")
+        self.assertTrue(result["busy"])
+        self.assertIn("cancelled", result["status"])
+        self.assertEqual(result["count"], 0)
 
     def test_proximity_time_limit_on_portal_fixture_counts_missing_dates(self):
         self.install_service_with_client_layer()

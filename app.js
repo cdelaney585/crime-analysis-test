@@ -11,6 +11,7 @@ import { initializeLocalCountStatistics } from "./local-count-statistics.js";
 import { initializeLocalDataSummary } from "./local-data-summary.js";
 import { initializeNarrativeSearchWorkflow } from "./narrative-search-workflow.js";
 import { initializeLocalLexiconWorkflow } from "./local-lexicon-workflow.js?v=exclusions-1";
+import { initializeLocalRegexWorkflow } from "./local-regex-workflow.js";
 import { initializeNearRepeatWorkflow } from "./near-repeat-workflow.js";
 import { initializeProximitySearch } from "./proximity-search.js";
 import { initializeConvexHull } from "./convex-hull.js";
@@ -1807,6 +1808,24 @@ async function initializeApp() {
     results: $("local-lexicon-results"),
     selectIncident: selectWorkingIncident
   });
+  const regexControls = {
+    patternInput: $("local-regex-pattern"),
+    ignoreCaseInput: $("local-regex-ignore-case"),
+    runButton: $("local-regex-run"),
+    cancelButton: $("local-regex-cancel"),
+    status: $("local-regex-status"),
+    results: $("local-regex-results")
+  };
+  if (Object.values(regexControls).every(Boolean)) {
+    initializeLocalRegexWorkflow({
+      ...regexControls,
+      getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
+      selectIncident: selectWorkingIncident
+    });
+  } else if (Object.values(regexControls).some(Boolean)) {
+    console.error("Local regex search controls are incomplete.");
+    showAlert("Local regex search controls are incomplete. Refresh the app.", "warning");
+  }
   $("local-lexicon-run").disabled = false;
   initializeProximitySearch({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),

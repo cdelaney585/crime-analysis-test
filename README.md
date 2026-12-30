@@ -35,6 +35,8 @@ or emergency-response system.
 - Local descriptive victim and suspect count statistics for mapped applied records
 - Local literal M.O. search and record-wide literal exclusions for complete
   synthetic or portal working sets, with incident links and ASCII-boundary limitations
+- Local regular-expression M.O. search in a browser worker, with a nominal
+  deadline, cancellation, source links, and explicit input limits
 - Temporary planar convex-hull visualization for selected applied incidents
 
 The left rail includes **Analyze** tools and narrative **Search**; the right

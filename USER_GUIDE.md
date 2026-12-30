@@ -270,6 +270,25 @@ Changing either term list or the applied working set clears results. This is lit
 matching, not negation, extraction, identity resolution, or proof of intent.
 The result is not included in reports.
 
+For **Local regular expression M.O. search**, enter a JavaScript regular
+expression of 1–100 UTF-16 code units. Unicode mode (`u`) is always enabled;
+matching is case-sensitive unless **Ignore case** is selected (`iu`). The
+expression is applied to each nonblank mapped M.O. value without trimming it.
+This tool uses the complete applied synthetic or portal working set of up to
+5,000 records, with at most 50,000 UTF-16 units per M.O. value and 400,000
+combined; oversized or invalid input is rejected rather than sampled.
+Working-set IDs must be unique positive safe integers; incident ID text is
+limited to 256 code units, and a source ID must be a safe integer or 1–256
+code units of text. Narrative text stays in the browser and is not sent to a web
+tool. A separate worker runs
+the search and is stopped after a two-second deadline when the browser can run
+its timer; tab throttling or suspension can delay this. Cancel stops a pending
+search. Results count missing/blank M.O. values and show at most 200 incident
+links; the match count covers all applied records. Changes to the expression,
+case option, or applied working set clear results and cancel a pending search.
+Regex matches are text patterns, not semantic interpretation, identity, intent,
+or proof of guilt. Results are not included in reports.
+
 Open **Search** on the left rail. **Synthetic narrative search** searches the built-in synthetic M.O. field.
 Enter up to 20 literal ASCII include phrases, one per line; a record matches
 if it contains any include phrase. Optionally enter up to 20 exclusion phrases;

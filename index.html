@@ -315,7 +315,7 @@
             </calcite-block>
           </section>
         </calcite-panel>
-        <calcite-panel id="narrative-pane" heading="Search incidents" description="Find nearby incidents or literal narrative terms" hidden>
+        <calcite-panel id="narrative-pane" heading="Search incidents" description="Find nearby incidents or search narrative text" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close incident search"></calcite-action>
           <calcite-block heading="Proximity search" expanded>
             <p class="help-text">Select one incident on the map or in the feature table, then use it as the origin. Search up to 10,000 applied records locally using geodesic distance; the origin is excluded. No records are sampled or dropped.</p>
@@ -351,6 +351,15 @@
             <calcite-button id="local-lexicon-run" kind="neutral" width="full" disabled>Search applied M.O. text</calcite-button>
             <p id="local-lexicon-status" class="help-text" aria-live="polite"></p>
             <div id="local-lexicon-results" class="concentration-results" aria-live="polite"></div>
+          </calcite-block>
+          <calcite-block heading="Local regular expression M.O. search">
+            <p class="help-text">Search the mapped M.O. field in the complete applied working set inside a local browser worker; narrative text is not sent to a web tool. Enter 1–100 UTF-16 code units of JavaScript regular expression syntax. Unicode mode is always enabled; case is sensitive unless selected below. Up to 5,000 records, 50,000 code units per M.O., and 400,000 total are accepted without sampling. Working-set IDs must be unique positive safe integers; incident and source ID text is limited to 256 code units. The worker is stopped after a two-second deadline when the browser can run the timer; throttling or suspension can delay this. Matches do not establish meaning, identity, intent, or guilt. If the search button remains disabled, refresh the app.</p>
+            <calcite-label>Regular expression<calcite-input id="local-regex-pattern" max-length="100"></calcite-input></calcite-label>
+            <calcite-label layout="inline"><calcite-checkbox id="local-regex-ignore-case"></calcite-checkbox>Ignore case</calcite-label>
+            <calcite-button id="local-regex-run" kind="neutral" width="full" disabled>Search applied M.O. with regex</calcite-button>
+            <calcite-button id="local-regex-cancel" kind="neutral" width="full" disabled>Cancel regex search</calcite-button>
+            <p id="local-regex-status" class="help-text" aria-live="polite"></p>
+            <div id="local-regex-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
           <calcite-block heading="Synthetic narrative search" expanded>
             <p class="help-text">Searches only the built-in synthetic M.O. field using literal, case-insensitive ASCII phrases. Enter up to 20 unique phrases per list, each at most 100 characters. Exclusion removes the entire record. This does not infer intent or guilt.</p>
