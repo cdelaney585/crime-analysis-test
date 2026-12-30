@@ -22,6 +22,12 @@ or emergency-response system.
 - Synthetic-only Notebook web-tool prototypes for temporal, concentration,
   descriptive statistics, and literal M.O. search
 
+The left rail includes **Analyze** tools and narrative **Search**; the right
+rail separates selected-feature **Details**, **Explore** charts and patterns,
+and **Report** export.
+Analysis results remain in place when navigating between panes; changing the
+applied working set invalidates them. PDF reports do not include web-tool results.
+
 ## Local setup
 
 This is a plain static app; Node.js is not required.

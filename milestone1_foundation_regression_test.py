@@ -215,7 +215,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#temporal-grid tbody td").count(), 0)
         self.assertEqual(self.page.locator("#temporal-timeline tbody tr").count(), 0)
 
-    def test_80_20_patterns_control_runs_against_mocked_service(self):
+    def test_80_20_analysis_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")
         source = source.replace("isSignedIn: () => !!signedInCredential",
                                 "isSignedIn: () => true")
@@ -254,7 +254,7 @@ class FoundationRegressionTests(unittest.TestCase):
             "district"
         )
         self.page.evaluate("(result) => { window.mockConcentrationOutput = JSON.stringify(result); }", result)
-        self.page.evaluate("document.getElementById('patterns-action').click()")
+        self.page.evaluate("document.getElementById('analysis-action').click()")
         self.page.locator("#concentration-run").click()
         self.page.wait_for_function(
             "document.getElementById('concentration-status').textContent.includes('completed')")
@@ -270,7 +270,7 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(submitted["rows"], result["group_count"])
         self.assertIn("Observed", submitted["accessible"])
 
-    def test_statistics_patterns_control_runs_against_mocked_service(self):
+    def test_statistics_analysis_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")
         source = source.replace("isSignedIn: () => !!signedInCredential",
                                 "isSignedIn: () => true")
@@ -305,7 +305,7 @@ class FoundationRegressionTests(unittest.TestCase):
             "victim_count"
         )
         self.page.evaluate("(result) => { window.mockStatisticsOutput = JSON.stringify(result); }", result)
-        self.page.evaluate("document.getElementById('patterns-action').click()")
+        self.page.evaluate("document.getElementById('analysis-action').click()")
         self.page.locator("#statistics-run").click()
         self.page.wait_for_function(
             "document.getElementById('statistics-status').textContent.includes('completed')")
@@ -315,10 +315,16 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertEqual(json.loads(submission["parameters"]["records_json"]),
                          [{"victim_count": record.get("victim_count")} for record in records])
         self.assertEqual(self.page.locator("#statistics-results tbody tr").count(), 11)
+        revision = self.page.evaluate("crimeAnalysisDataFoundation.getSnapshot().revision")
+        self.page.evaluate("document.getElementById('report-action').click()")
+        self.page.evaluate("document.getElementById('data-action').click()")
+        self.page.evaluate("document.getElementById('analysis-action').click()")
+        self.assertEqual(self.page.locator("#statistics-results tbody tr").count(), 11)
+        self.assertEqual(self.page.evaluate("crimeAnalysisDataFoundation.getSnapshot().revision"), revision)
         self.page.evaluate("document.getElementById('apply-filter').click()")
         self.assertEqual(self.page.locator("#statistics-results tbody tr").count(), 0)
 
-    def test_narrative_patterns_control_runs_against_mocked_service(self):
+    def test_narrative_search_control_runs_against_mocked_service(self):
         source = (ROOT / "app.js").read_text(encoding="utf-8")
         source = source.replace("isSignedIn: () => !!signedInCredential",
                                 "isSignedIn: () => true")
@@ -351,7 +357,7 @@ class FoundationRegressionTests(unittest.TestCase):
         projected = [{"id": record["incident_id"], "narrative": record.get("mo")} for record in records]
         result = narrative_search(json.dumps(projected), '["entry"]', "[]", False, 40)
         self.page.evaluate("(result) => { window.mockNarrativeOutput = JSON.stringify(result); }", result)
-        self.page.evaluate("document.getElementById('patterns-action').click()")
+        self.page.evaluate("document.getElementById('narrative-action').click()")
         self.page.evaluate("document.getElementById('narrative-include').value = 'entry'")
         self.page.locator("#narrative-run").click()
         self.page.wait_for_function(
@@ -359,6 +365,11 @@ class FoundationRegressionTests(unittest.TestCase):
         submission = self.page.evaluate("window.narrativeSubmission")
         self.assertEqual(submission["url"], "https://tools.example.test/task")
         self.assertEqual(json.loads(submission["parameters"]["records_json"]), projected)
+        self.assertEqual(self.page.locator("#narrative-results tbody tr").count(),
+                         min(result["match_count"], 200))
+        self.page.evaluate("document.getElementById('patterns-action').click()")
+        self.page.evaluate("document.getElementById('filters-action').click()")
+        self.page.evaluate("document.getElementById('narrative-action').click()")
         self.assertEqual(self.page.locator("#narrative-results tbody tr").count(),
                          min(result["match_count"], 200))
         self.page.evaluate("document.getElementById('apply-filter').click()")
@@ -387,6 +398,32 @@ class FoundationRegressionTests(unittest.TestCase):
         self.page.evaluate("document.getElementById('theme-button').click()")
         after = self.page.evaluate("document.documentElement.classList.contains('calcite-mode-dark')")
         self.assertNotEqual(before, after)
+
+    def test_analysis_navigation_works_with_keyboard_on_narrow_screen(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.wait_for_function(
+            "document.getElementById('primary-shell').displayMode === 'overlay'")
+        for action, pane, control, shell, other in (
+            ("patterns-action", "patterns-pane", "crime-chart", "secondary-shell", "primary-shell"),
+            ("analysis-action", "analysis-pane", "temporal-run", "primary-shell", "secondary-shell"),
+            ("narrative-action", "narrative-pane", "narrative-include", "primary-shell", "secondary-shell"),
+            ("report-action", "report-pane", "export-pdf", "secondary-shell", "primary-shell"),
+        ):
+            with self.subTest(pane=pane):
+                self.page.evaluate("(id) => document.getElementById(id).setFocus()", action)
+                self.page.keyboard.press("Enter")
+                self.page.wait_for_function(
+                    "(id) => !document.getElementById(id).hidden", arg=pane)
+                self.assertTrue(self.page.evaluate("(id) => document.getElementById(id).collapsed", other))
+                self.assertEqual(self.page.locator(f"#{pane} #{control}").count(), 1)
+                self.assertTrue(self.page.evaluate("(id) => document.getElementById(id).active", action))
+                self.assertEqual(self.page.evaluate("""(id) => [...document.getElementById(id)
+                    .querySelectorAll(':scope > calcite-panel:not([hidden])')].length""", shell), 1)
+                self.page.evaluate("(id) => document.querySelector(`#${id} .close-pane`).setFocus()", pane)
+                self.page.keyboard.press("Enter")
+                self.page.wait_for_function(
+                    "(id) => document.getElementById(id).collapsed", arg=shell)
+                self.assertEqual(self.page.evaluate("document.activeElement.id"), action)
 
     def test_synthetic_publishing_checks_results_and_private_item_access(self):
         for scenario in ("success", "partial", "shared", "count", "definition", "http", "untrusted", "wrong-service"):

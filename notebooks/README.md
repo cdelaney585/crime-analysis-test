@@ -109,7 +109,7 @@ remain unverified. For another deployment, publish and verify the tool, then set
 `concentration8020WebToolUrl` in `config.js` to its HTTPS GP task URL. Add the
 exact HTTPS origin (without a path or trailing slash) to
 `trustedWebToolOrigins`, which is also used by the temporal tool. These public
-configuration values are not credentials. The Patterns-pane control remains
+configuration values are not credentials. The Analyze-pane control remains
 disabled when the URL is missing or its origin is not trusted.
 
 The browser accepts only a ready, signed-in, built-in synthetic working set and

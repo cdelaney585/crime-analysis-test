@@ -15,10 +15,13 @@ session. A loaded portal layer and its selected details are removed on sign-out.
 
 ## Rails and panes
 
-The left rail opens **Filters**, **Data**, and **Sketch**. The right rail opens
-**Details** for selected features and **Patterns** for charts and export.
-Select the active rail button or the pane's close button to close it. On a
-narrow screen, one pane opens over the map at a time; close it to see the map.
+The left rail opens **Filters**, **Data**, **Sketch**, **Analyze** for temporal
+profile, concentration, and statistics, and **Search** for synthetic narrative
+search. The right rail offers **Details** for selected features, **Explore**
+for charts and patterns, and **Report** for PDF export. Select the active
+rail button or the pane's close button to close it. On a narrow screen, one pane
+opens over the map at a time; close it to see the map. Moving between panes
+does not change the applied working set or clear analysis results.
 
 ## Filter incidents
 
@@ -50,9 +53,14 @@ narrow screen, one pane opens over the map at a time; close it to see the map.
 
 ## Review patterns
 
-Open **Patterns** on the right rail. The pane reports the most frequent crime type, highest district count, and the
+Open **Explore** on the right rail for incident-type and time-of-day charts.
+The pane also reports the most frequent crime type, highest district count, and the
 most populated grid concentration. These are descriptive summaries of the selected
 records, not causation claims or forecasts.
+
+## Analyze counts and time
+
+Open **Analyze** on the left rail for the following tools.
 
 The **Temporal profile** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users
@@ -83,7 +91,9 @@ values. Missing counts are reported. The control is disabled until a trusted
 tool is configured; runs consume ArcGIS credits and require access to that tool.
 Changing the working set or attribute clears prior results.
 
-The **Synthetic narrative search** searches the built-in synthetic M.O. field.
+## Search synthetic narratives
+
+Open **Search** on the left rail. **Synthetic narrative search** searches the built-in synthetic M.O. field.
 Enter one literal ASCII phrase and, optionally, a phrase that excludes an entire
 record. Whole-word matching treats letters, digits, and underscores as word
 characters; matching is case-insensitive. Only synthetic incident IDs and M.O.
@@ -94,10 +104,11 @@ Matches are descriptive and do not infer intent or guilt.
 
 ## Export
 
-Select **Export PDF report**. The browser print dialog can save or print the report.
+Open **Report** on the right rail and select **Export PDF report**. The browser print dialog can save or print the report.
 The report identifies the date scope, incident count, detected summaries, and caution
 about exploratory use. It also lists the applied crime and text filters and, for
 a portal layer, its item ID and sublayer. Unapplied filter edits are not included.
+The report does not include results from the synthetic web-tool analyses.
 
 ## Load a portal layer
 

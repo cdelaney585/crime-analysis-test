@@ -27,6 +27,8 @@
           <calcite-action id="filters-action" text="Filters" label="Analysis filters" icon="filter" data-pane="filters-pane"></calcite-action>
           <calcite-action id="data-action" text="Data" label="Data source" icon="data" data-pane="data-pane"></calcite-action>
           <calcite-action id="sketch-action" text="Sketch" label="Temporary sketches" icon="pencil" data-pane="sketch-pane"></calcite-action>
+          <calcite-action id="analysis-action" text="Analyze" label="Analyze counts and time" icon="analysis" data-pane="analysis-pane"></calcite-action>
+          <calcite-action id="narrative-action" text="Search" label="Search synthetic narratives" icon="search" data-pane="narrative-pane"></calcite-action>
         </calcite-action-bar>
         <calcite-panel id="filters-pane" heading="Analysis filters" description="Set the incident scope" hidden>
           <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close analysis filters"></calcite-action>
@@ -99,35 +101,9 @@
             <arcgis-feature-table id="working-feature-table" reference-element="#main-map"></arcgis-feature-table>
           </calcite-block>
         </calcite-panel>
-      </calcite-shell-panel>
-
-      <calcite-shell-panel id="secondary-shell" slot="panel-end" position="end" width-scale="m" collapsed>
-        <calcite-action-bar slot="action-bar" expand-disabled aria-label="Contextual tools">
-          <calcite-action id="features-action" text="Details" label="Selected features" icon="information" data-pane="features-pane"></calcite-action>
-          <calcite-action id="patterns-action" text="Patterns" label="Patterns and charts" icon="graph-bar" data-pane="patterns-pane"></calcite-action>
-        </calcite-action-bar>
-        <calcite-panel id="features-pane" heading="Selected features" hidden>
-          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close selected features"></calcite-action>
-          <calcite-block heading="Selected features" expanded>
-            <p id="feature-status" class="help-text" aria-live="polite">Select an incident or cluster on the map to see details.</p>
-            <arcgis-features id="selected-features" reference-element="#main-map" hide-close-button></arcgis-features>
-          </calcite-block>
-        </calcite-panel>
-        <calcite-panel id="patterns-pane" heading="Patterns and charts" description="Review exploratory signals" hidden>
-          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close patterns and charts"></calcite-action>
-          <div class="metric-grid">
-            <div><strong id="incident-count">0</strong><span>Incidents</span></div>
-            <div><strong id="pattern-count">0</strong><span>Patterns</span></div>
-          </div>
-          <calcite-block heading="Incident types" open>
-            <div id="crime-chart" class="bar-chart" aria-label="Incident types chart"></div>
-          </calcite-block>
-          <calcite-block heading="Time of day" open>
-            <div id="time-chart" class="bar-chart" aria-label="Time of day chart"></div>
-          </calcite-block>
-          <calcite-block heading="Detected patterns" open>
-            <div id="pattern-list"></div>
-          </calcite-block>
+        <calcite-panel id="analysis-pane" heading="Analyze counts and time" description="Run synthetic-data analysis tools" hidden>
+          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close analysis tools"></calcite-action>
+          <p class="help-text">Choose Temporal profile, 80/20 group concentration, or Descriptive statistics below. Results use the applied working set; changing it clears prior results.</p>
           <calcite-block heading="Temporal profile" expanded>
             <p class="help-text">Prototype: built-in synthetic data only. Counts use a fixed UTC offset and do not adjust for daylight saving.</p>
             <calcite-label>
@@ -170,6 +146,9 @@
             <p id="statistics-status" class="help-text" aria-live="polite"></p>
             <div id="statistics-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
+        </calcite-panel>
+        <calcite-panel id="narrative-pane" heading="Search synthetic narratives" description="Find literal phrases in M.O. text" hidden>
+          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close narrative search"></calcite-action>
           <calcite-block heading="Synthetic narrative search" expanded>
             <p class="help-text">Searches only the built-in synthetic M.O. field using literal, case-insensitive ASCII phrases. Exclusion removes the entire record. This does not infer intent or guilt.</p>
             <calcite-label>
@@ -189,6 +168,41 @@
             <p id="narrative-status" class="help-text" aria-live="polite"></p>
             <div id="narrative-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
+        </calcite-panel>
+      </calcite-shell-panel>
+
+      <calcite-shell-panel id="secondary-shell" slot="panel-end" position="end" width-scale="m" collapsed>
+        <calcite-action-bar slot="action-bar" expand-disabled aria-label="Results and reporting">
+          <calcite-action id="features-action" text="Details" label="Selected features" icon="information" data-pane="features-pane"></calcite-action>
+          <calcite-action id="patterns-action" text="Explore" label="Explore charts and patterns" icon="graph-bar" data-pane="patterns-pane"></calcite-action>
+          <calcite-action id="report-action" text="Report" label="Export report" icon="print" data-pane="report-pane"></calcite-action>
+        </calcite-action-bar>
+        <calcite-panel id="features-pane" heading="Selected features" hidden>
+          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close selected features"></calcite-action>
+          <calcite-block heading="Selected features" expanded>
+            <p id="feature-status" class="help-text" aria-live="polite">Select an incident or cluster on the map to see details.</p>
+            <arcgis-features id="selected-features" reference-element="#main-map" hide-close-button></arcgis-features>
+          </calcite-block>
+        </calcite-panel>
+        <calcite-panel id="patterns-pane" heading="Explore charts and patterns" description="Review the applied incident scope" hidden>
+          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close charts and patterns"></calcite-action>
+          <div class="metric-grid">
+            <div><strong id="incident-count">0</strong><span>Incidents</span></div>
+            <div><strong id="pattern-count">0</strong><span>Patterns</span></div>
+          </div>
+          <calcite-block heading="Incident types" expanded>
+            <div id="crime-chart" class="bar-chart" aria-label="Incident types chart"></div>
+          </calcite-block>
+          <calcite-block heading="Time of day" expanded>
+            <div id="time-chart" class="bar-chart" aria-label="Time of day chart"></div>
+          </calcite-block>
+          <calcite-block heading="Detected patterns" expanded>
+            <div id="pattern-list"></div>
+          </calcite-block>
+        </calcite-panel>
+        <calcite-panel id="report-pane" heading="Export report" description="Print or save a PDF" hidden>
+          <calcite-action slot="header-actions-end" class="close-pane" icon="x" text="Close" label="Close export report"></calcite-action>
+          <p class="help-text">The report includes the applied filters, incident count and detected patterns. It does not include web-tool results.</p>
           <calcite-button id="export-pdf" kind="brand" width="full" icon-start="print" disabled>Export PDF report</calcite-button>
         </calcite-panel>
       </calcite-shell-panel>
@@ -218,12 +232,12 @@
         <h2>Workflow</h2>
         <ol>
           <li>Sign in with an authorized ArcGIS Online account.</li>
-          <li>Use the left rail for Filters, Data, and Sketch; use the right rail for Details and Patterns. Select a rail button or its pane's close button to close it.</li>
+          <li>Use the left rail for Filters, Data, Sketch, Analyze, and Search; use the right rail for Details, Explore, and Report. Select a rail button or its pane's close button to close it.</li>
           <li>Use the 14-day default or set custom filters.</li>
           <li>Switch among points, heat, and clusters.</li>
           <li>Select an incident or cluster to view its details in Selected features. Use the feature navigation controls when multiple results overlap.</li>
           <li>Use the map controls to choose a basemap or manage layers. Open Sketch on the left rail to draw; on a narrow screen, close the pane after choosing a tool to draw on the map. Sketches are not saved and can be cleared with Clear sketches.</li>
-          <li>Review charts and exploratory patterns, then export a PDF report.</li>
+          <li>Review charts and patterns in Explore, run the available synthetic-data tools in Analyze or Search, and use Report to export the applied scope and detected patterns.</li>
         </ol>
         <h2>Important limitations</h2>
         <p>Use synthetic data only. Pattern summaries are descriptive, exploratory, and not proof of causation or a prediction of future crime. Individual decisions require independent verification.</p>
