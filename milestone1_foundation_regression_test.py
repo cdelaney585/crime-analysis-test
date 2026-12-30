@@ -250,7 +250,7 @@ class FoundationRegressionTests(unittest.TestCase):
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
         source, replacements = re.subn(
-            r'\s*<calcite-block heading="Local regular expression M.O. search">.*?</calcite-block>',
+            r'\s*<calcite-block heading="Local regular expression M.O. search" collapsible>.*?</calcite-block>',
             "", source, count=1, flags=re.DOTALL)
         self.assertEqual(replacements, 1)
         source, replacements = re.subn(
@@ -264,6 +264,9 @@ class FoundationRegressionTests(unittest.TestCase):
         source = source.replace(
             '<calcite-button id="local-lexicon-run" kind="neutral" width="full" disabled>',
             '<calcite-button id="local-lexicon-run" kind="neutral" width="full">')
+        source = source.replace(
+            '<calcite-block heading="Local literal M.O. search" collapsible>',
+            '<calcite-block heading="Local literal M.O. search">')
         self.page.route("**/index.html", lambda route: route.fulfill(
             status=200, content_type="text/html", body=source))
         self.page.reload()
@@ -299,6 +302,27 @@ class FoundationRegressionTests(unittest.TestCase):
           document.getElementById('local-regex-run').hasAttribute('disabled') &&
           document.getElementById('local-regex-cancel').hasAttribute('disabled') &&
           document.getElementById('local-lexicon-run').hasAttribute('disabled')"""))
+
+    def test_new_app_restores_search_disclosures_in_cached_markup(self):
+        source = (ROOT / "index.html").read_text(encoding="utf-8")
+        for heading in ("Local literal M.O. search", "Local regular expression M.O. search"):
+            old = f'<calcite-block heading="{heading}" collapsible>'
+            self.assertIn(old, source)
+            source = source.replace(old, f'<calcite-block heading="{heading}">')
+        self.page.route("**/index.html", lambda route: route.fulfill(
+            status=200, content_type="text/html", body=source))
+        self.page.reload()
+        self.page.wait_for_function(
+            "window.crimeAnalysisDataFoundation?.getSnapshot().status === 'ready'", timeout=30000)
+        self.page.locator("#narrative-action").click()
+        for heading in ("Local literal M.O. search", "Local regular expression M.O. search"):
+            with self.subTest(heading=heading):
+                button = self.page.get_by_role("button", name=heading, exact=True)
+                button.focus()
+                self.page.keyboard.press("Enter")
+                block = self.page.locator(f'calcite-block[heading="{heading}"]')
+                self.assertTrue(block.evaluate("(element) => element.expanded"))
+                self.page.keyboard.press("Enter")
 
     def test_local_field_summary_uses_portal_mapping_and_clears_on_filter(self):
         self.install_service_with_client_layer()
@@ -914,10 +938,10 @@ class FoundationRegressionTests(unittest.TestCase):
         }""")
         self.page.evaluate("window.testFoundation.loadPortalItem()")
         self.page.wait_for_function("window.crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
-        self.page.evaluate("""() => {
-          document.getElementById('narrative-action').click();
-          document.querySelector('calcite-block[heading="Local literal M.O. search"]').expanded = true;
-        }""")
+        self.page.locator("#narrative-action").click()
+        block = self.page.locator('calcite-block[heading="Local literal M.O. search"]')
+        block.click()
+        self.assertTrue(block.evaluate("(element) => element.expanded"))
         self.page.locator("#local-lexicon-terms textarea").fill("car\nred car")
         self.page.locator("#local-lexicon-run").click()
         self.assertIn("3 matched at least one term", self.page.locator("#local-lexicon-results").inner_text())
@@ -976,10 +1000,10 @@ class FoundationRegressionTests(unittest.TestCase):
         }""")
         self.page.evaluate("window.testFoundation.loadPortalItem()")
         self.page.wait_for_function("crimeAnalysisDataFoundation.getSnapshot().source === 'portal'")
-        self.page.evaluate("""() => {
-          document.getElementById('narrative-action').click();
-          document.querySelector('calcite-block[heading="Local regular expression M.O. search"]').expanded = true;
-        }""")
+        self.page.locator("#narrative-action").click()
+        block = self.page.locator('calcite-block[heading="Local regular expression M.O. search"]')
+        block.click()
+        self.assertTrue(block.evaluate("(element) => element.expanded"))
         self.page.locator("#local-regex-pattern input").fill(r"\bcar\b")
         self.page.locator("#local-regex-run").click()
         self.page.wait_for_function("document.getElementById('local-regex-status').textContent.includes('completed')")
@@ -1034,6 +1058,27 @@ class FoundationRegressionTests(unittest.TestCase):
         self.assertTrue(result["busy"])
         self.assertIn("cancelled", result["status"])
         self.assertEqual(result["count"], 0)
+
+    def test_local_narrative_searches_are_keyboard_accessible_on_narrow_screen(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.wait_for_function(
+            "document.getElementById('primary-shell').displayMode === 'overlay'")
+        self.page.evaluate("document.getElementById('narrative-action').setFocus()")
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_function("!document.getElementById('narrative-pane').hidden")
+        for heading, input_selector in (
+            ("Local literal M.O. search", "#local-lexicon-terms textarea"),
+            ("Local regular expression M.O. search", "#local-regex-pattern input"),
+        ):
+            with self.subTest(heading=heading):
+                block = self.page.locator(f'calcite-block[heading="{heading}"]')
+                self.assertFalse(block.evaluate("(element) => element.expanded"))
+                self.page.get_by_role("button", name=heading, exact=True).focus()
+                self.page.keyboard.press("Enter")
+                self.assertTrue(block.evaluate("(element) => element.expanded"))
+                self.assertTrue(self.page.locator(input_selector).is_visible())
+                self.page.keyboard.press("Enter")
+                self.assertFalse(block.evaluate("(element) => element.expanded"))
 
     def test_proximity_time_limit_on_portal_fixture_counts_missing_dates(self):
         self.install_service_with_client_layer()

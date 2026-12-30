@@ -1799,6 +1799,11 @@ async function initializeApp() {
     results: $("narrative-results"),
     selectRecord: selectNarrativeIncident
   });
+  // Older cached markup may omit the disclosure attributes.
+  for (const id of ["local-lexicon-run", "local-regex-run"]) {
+    const block = $(id)?.closest("calcite-block");
+    if (block) block.collapsible = true;
+  }
   initializeLocalLexiconWorkflow({
     getSnapshot: () => window.crimeAnalysisDataFoundation.getSnapshot(),
     termsInput: $("local-lexicon-terms"),

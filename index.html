@@ -344,7 +344,7 @@
             <p id="proximity-status" class="help-text" aria-live="polite"></p>
             <div id="proximity-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
-          <calcite-block heading="Local literal M.O. search">
+          <calcite-block heading="Local literal M.O. search" collapsible>
             <p class="help-text">Search the mapped M.O. field in the complete applied working set locally, without sending text to a web tool. Up to 5,000 records, 50,000 UTF-16 code units per M.O., and 400,000 code units total; no records are sampled. Enter up to 20 unique printable ASCII terms per list, one per line, each at most 100 characters. Outer spaces are removed. Matching ignores ASCII letter case; characters immediately outside a match must not be ASCII letters, digits, or underscores. An exclusion term anywhere in a record removes the whole record, even if an include term also matches elsewhere. This does not interpret negation, identity, intent, or guilt. If the search button remains disabled, refresh the app.</p>
             <calcite-label>Literal terms (one per line)<calcite-text-area id="local-lexicon-terms" rows="3" max-length="2100" limit-text></calcite-text-area></calcite-label>
             <calcite-label>Exclude literal terms (optional; one per line)<calcite-text-area id="local-lexicon-exclude" rows="2" max-length="2100" limit-text></calcite-text-area></calcite-label>
@@ -352,7 +352,7 @@
             <p id="local-lexicon-status" class="help-text" aria-live="polite"></p>
             <div id="local-lexicon-results" class="concentration-results" aria-live="polite"></div>
           </calcite-block>
-          <calcite-block heading="Local regular expression M.O. search">
+          <calcite-block heading="Local regular expression M.O. search" collapsible>
             <p class="help-text">Search the mapped M.O. field in the complete applied working set inside a local browser worker; narrative text is not sent to a web tool. Enter 1–100 UTF-16 code units of JavaScript regular expression syntax. Unicode mode is always enabled; case is sensitive unless selected below. Up to 5,000 records, 50,000 code units per M.O., and 400,000 total are accepted without sampling. Working-set IDs must be unique positive safe integers; incident and source ID text is limited to 256 code units. The worker is stopped after a two-second deadline when the browser can run the timer; throttling or suspension can delay this. Matches do not establish meaning, identity, intent, or guilt. If the search button remains disabled, refresh the app.</p>
             <calcite-label>Regular expression<calcite-input id="local-regex-pattern" max-length="100"></calcite-input></calcite-label>
             <calcite-label layout="inline"><calcite-checkbox id="local-regex-ignore-case"></calcite-checkbox>Ignore case</calcite-label>
