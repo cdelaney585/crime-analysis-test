@@ -10,7 +10,8 @@ function safeError(error) {
 
 export function renderGrid(container, profile) {
   renderWeekdayHourGrid(container, profile.counts,
-    "Incident counts by weekday and hour, using a fixed UTC offset", (bin) => String(bin.count));
+    "Incident counts by weekday and hour, using a fixed UTC offset", (bin) => String(bin.count),
+    (bin) => bin.count);
 }
 
 export function renderTimeline(container, profile, maxDates = Infinity, intervalLabel = null) {

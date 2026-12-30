@@ -157,6 +157,49 @@ class LocalTemporalWorkflowTests(unittest.TestCase):
         self.assertIn("from -840 to 840", self.page.locator("#status").inner_text())
         self.assertIsNone(self.page.evaluate("window.workflow.getReport()"))
 
+    def test_grid_intensity_preserves_counts_and_contrast_in_both_themes(self):
+        self.page.evaluate("""async () => {
+          const sheet = document.createElement('link');
+          sheet.rel = 'stylesheet'; sheet.href = '/styles.css';
+          await new Promise((resolve, reject) => {
+            sheet.onload = resolve; sheet.onerror = reject; document.head.append(sheet);
+          });
+          window.snapshot.records = [0, 1, 2, 3].flatMap(hour =>
+            Array.from({length: hour + 1}, () =>
+              ({incident_date:`2024-01-01T0${hour}:00:00Z`})));
+        }""")
+        self.page.locator("#offset").fill("0")
+        self.page.locator("#run").click()
+        self.assertIn("peak of 4 incidents per cell", self.page.locator("#grid").inner_text())
+        self.assertEqual(self.page.locator("#grid .temporal-legend span").all_inner_texts(),
+                         ["≤25%", ">25–50%", ">50–75%", ">75–100%"])
+        self.assertEqual(self.page.locator("#grid tbody td").count(), 168)
+        for index in range(4):
+            cell = self.page.locator("#grid tbody td").nth(index)
+            self.assertEqual(cell.inner_text(), str(index + 1))
+            self.assertIn(f"temporal-count-level-{index + 1}", cell.get_attribute("class"))
+        for theme in ("calcite-mode-light", "calcite-mode-dark"):
+            ratios = self.page.evaluate("""theme => {
+              document.documentElement.className = theme;
+              const lum = rgb => {
+                const values = rgb.match(/\\d+/g).slice(0, 3).map(Number).map(value => {
+                  value /= 255;
+                  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+                });
+                return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+              };
+              return [...document.querySelectorAll('#grid tbody td')].slice(0, 4).map(cell => {
+                const style = getComputedStyle(cell);
+                const a = lum(style.color), b = lum(style.backgroundColor);
+                return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+              });
+            }""", theme)
+            self.assertTrue(all(ratio >= 4.5 for ratio in ratios), (theme, ratios))
+        self.page.evaluate("window.snapshot.records = [{incident_date:null}]")
+        self.page.locator("#run").click()
+        self.assertIn("no intensity shading", self.page.locator("#grid").inner_text())
+        self.assertEqual(self.page.locator("#grid td[class]").count(), 0)
+
     def test_timeline_caps_display_but_counts_all_records(self):
         self.page.evaluate("""() => {
           window.snapshot.records = Array.from({length: 400}, (_, i) => ({

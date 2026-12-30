@@ -263,6 +263,12 @@ calcite-panel {
   padding-block: 0.5rem;
 }
 
+.temporal-grid td.temporal-count-level-1, .temporal-legend .temporal-count-level-1 { background: #e0f2ff; color: #101010; }
+.temporal-grid td.temporal-count-level-2, .temporal-legend .temporal-count-level-2 { background: #a9d8fa; color: #101010; }
+.temporal-grid td.temporal-count-level-3, .temporal-legend .temporal-count-level-3 { background: #74bce9; color: #101010; }
+.temporal-grid td.temporal-count-level-4, .temporal-legend .temporal-count-level-4 { background: #4b9ed4; color: #101010; }
+.temporal-legend span { display: inline-block; padding: 0.1rem 0.25rem; }
+
 .help-modal {
   display: none !important;
 }

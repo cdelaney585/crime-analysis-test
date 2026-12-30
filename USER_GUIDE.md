@@ -87,7 +87,9 @@ or year for the timeline. Weeks start Monday; periods without incidents are
 omitted. The table shows the earliest 366 populated periods; later periods
 remain counted in the grid. It analyzes recorded timestamps, not uncertain
 incident time spans. Changing the working set, offset, or interval clears the
-result. Verify the incident-date mapping under **Data**.
+result. On screen, nonzero grid cells use four intensity steps relative to the
+highest cell; the numeric counts remain available in every cell. Verify the
+incident-date mapping under **Data**.
 
 The **Temporal profile (synthetic Notebook)** is a web-tool prototype for the built-in synthetic
 dataset only. The configured tool is currently private to its owner; other users
